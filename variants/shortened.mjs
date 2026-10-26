@@ -2369,6 +2369,27 @@ export function transform(html, { replaceExactly, v2 = false, hero = null }) {
   // behind it.
   out = moveBefore(out, OPEN.reviews, OPEN.howItWorks, 'reviews');
 
+  // ---- 13b. v2: the video follows the proof ------------------------------------
+  // The click-to-play film was the 11th of 14 blocks, about 70% of the way down a phone
+  // (8.7k of 12k px) and past where the average visitor stops scrolling (39.5% in the
+  // last 30 days of Clarity data), which is where its 2 plays in a month came from.
+  // Straight after the reviews it lands at about 37%: "here are 380 people who did this,
+  // here is the kitchen they cook in". Reviews are light and the film is a dark band, so
+  // the light/dark rhythm of the sections around it survives, and the dark CTA strip
+  // that used to sit directly above the film now sits above Locations instead. The
+  // section itself is untouched, so #film, "Play the video", the poster button and the
+  // "Watch the video" / "Watch the kitchen video" links all keep working. Runs after
+  // step 13 so the film lands behind the reviews rather than in front of them. Its own
+  // commit, so it is one revert if the order should go back.
+  if (v2) {
+    out = moveBefore(
+      out,
+      '<section data-band="dark" id="film" aria-label="Watch the kitchens"',
+      OPEN.howItWorks,
+      'film'
+    );
+  }
+
   // ---- 14. the rating moves to where it can still change a mind ---------------
   // 4.9 out of 380+ reviews is the page's strongest trust signal and it lived at ~55%
   // of the scroll, inside the reviews section. A visitor deciding whether this page
