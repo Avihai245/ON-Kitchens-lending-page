@@ -1602,10 +1602,16 @@ const LP2_MODAL_JS_V2 = String.raw`
       track('lead_form_error', { form: spec.tag, field: firstBad });
       var el = document.getElementById(IDS[firstBad]);
       if (el) {
-        // preventScroll plus an explicit centre: the plain focus() jump left the field
-        // under the sticky bar or the on-screen keyboard, with its message out of view.
+        // preventScroll, then centre the field only if it is not already comfortably on
+        // screen: the plain focus() jump left it under the sticky header or the on-screen
+        // keyboard with its message out of view, but scrolling a field that is already
+        // visible is just motion (and a scroll event the page did not need).
         el.focus({ preventScroll: true });
-        try { el.scrollIntoView({ block: 'center' }); } catch (err) { /* very old browsers */ }
+        var fr = el.getBoundingClientRect();
+        var vh = window.innerHeight || 0;
+        if (fr.top < 110 || fr.bottom > vh - 110) {
+          try { el.scrollIntoView({ block: 'center' }); } catch (err) { /* very old browsers */ }
+        }
       }
       return;
     }
