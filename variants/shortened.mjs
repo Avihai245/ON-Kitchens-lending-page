@@ -911,6 +911,21 @@ html[data-lp2-modal] [style*="left: 16px; bottom: 96px; z-index: 90;"] {
   font-size: 15px; line-height: 22px; padding: 5px 0;
   color: color-mix(in srgb, var(--color-text) 84%, transparent);
 }
+
+/* ---- lead form errors: red, bordered, readable ----
+   The messages were 13px brown (accent-700) text under the field and aria-invalid set
+   nothing visible, so a failed submit on a phone read as "the button did nothing".
+   Red on the light grounds (hero card, popup): #B3261E is 6.17:1 on #FAF8F5. The mid
+   form and the closing form sit on the dark band, where a lighter red is needed:
+   #FF9E94 is 9.27:1 on #141414. The closing form's inputs are styled inline by the
+   export and its error <p> carries no aria-invalid, so its field border keys off the
+   <p> that follows the input. */
+.lp2-err { color: #B3261E; font-size: 14px; line-height: 20px; font-weight: 600; }
+.lp2-mid .lp2-err { color: #FF9E94; }
+.lp2-form-err { margin: 0; text-align: center; }
+.input[aria-invalid="true"] { border-color: #B3261E !important; box-shadow: 0 0 0 1px #B3261E; }
+.lp2-mid .input[aria-invalid="true"] { border-color: #FF9E94 !important; box-shadow: 0 0 0 1px #FF9E94; }
+#tour input:has(+ p[id^="e-"]) { border-color: #FF9E94 !important; box-shadow: 0 0 0 1px #FF9E94; }
 </style>
 `;
 
@@ -1442,6 +1457,34 @@ const LP2_MODAL_JS_V2 = String.raw`
     track('phone_click', { phone_location: a.getAttribute('data-phone-loc') || 'content' });
   });
 
+  // A message goes away as soon as the visitor starts fixing the field it is about.
+  // Until now it stayed on screen until the next submit, so a corrected field still
+  // read as wrong. The closing form clears its own (the export's onInput); this covers
+  // the three forms that share this script. Capture phase and delegated, like the
+  // lead_form_start listener above, because the DC runtime can replace the nodes.
+  document.addEventListener('input', function (ev) {
+    var t = ev.target;
+    var id = t && t.id;
+    var m = id && /^(hero-|lp2-mid-|lp2-)(name|phone|email)$/.exec(id);
+    if (!m) return;
+    var msg = document.getElementById(id + '-err');
+    if (msg && msg.textContent) msg.textContent = '';
+    if (t.getAttribute('aria-invalid') === 'true') t.setAttribute('aria-invalid', 'false');
+    var fe = document.getElementById(m[1] + 'form-err');
+    if (fe && fe.textContent) fe.textContent = '';
+  }, true);
+
+  // Back from /thank-you can restore this page from the back/forward cache exactly as
+  // it was left: submit button disabled and reading "Sending…", with nothing left to
+  // click. Put the button back so the form is usable again.
+  window.addEventListener('pageshow', function (ev) {
+    if (!ev.persisted) return;
+    Object.keys(FORMS).forEach(function (fid) {
+      var b = document.querySelector('#' + fid + ' button[type="submit"]');
+      if (b && b.disabled) { b.disabled = false; b.textContent = b.getAttribute('data-lp2-label') || 'Check Availability'; }
+    });
+  });
+
   function val(id) { var el = document.getElementById(id); return el ? el.value : ''; }
 
   document.addEventListener('submit', function (ev) {
@@ -1462,10 +1505,10 @@ const LP2_MODAL_JS_V2 = String.raw`
     var e = {};
     if (!f.fullName.trim() || f.fullName.trim().length < 2) e.fullName = 'Please enter your full name.';
     var digits = f.phone.replace(/[^0-9]/g, '');
-    if (!f.phone.trim()) e.phone = 'Please enter a phone number.';
-    else if (digits.length < 10) e.phone = 'Please enter a 10-digit phone number.';
-    if (!f.email.trim()) e.email = 'Please enter your email.';
-    else if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(f.email.trim())) e.email = 'That email address does not look right.';
+    if (!f.phone.trim()) e.phone = 'Please enter a phone number so we can call you back.';
+    else if (digits.length < 10) e.phone = digits.length >= 7 ? 'Please include your area code (10 digits).' : 'Please enter a 10-digit phone number.';
+    if (!f.email.trim()) e.email = 'Please enter your email address.';
+    else if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(f.email.trim())) e.email = 'That email address does not look right. Example: name@company.com';
 
     Object.keys(IDS).forEach(function (k) {
       var msg = document.getElementById(IDS[k] + '-err');
@@ -1477,12 +1520,27 @@ const LP2_MODAL_JS_V2 = String.raw`
     if (firstBad) {
       track('lead_form_error', { form: spec.tag, field: firstBad });
       var el = document.getElementById(IDS[firstBad]);
-      if (el) el.focus();
+      if (el) {
+        // preventScroll plus an explicit centre: the plain focus() jump left the field
+        // under the sticky bar or the on-screen keyboard, with its message out of view.
+        el.focus({ preventScroll: true });
+        try { el.scrollIntoView({ block: 'center' }); } catch (err) { /* very old browsers */ }
+      }
+      return;
+    }
+
+    // Offline: the beacon would be queued into nothing and the visitor would still land
+    // on the thank-you page as if it had worked. Say so instead, and give them the phone
+    // number. No event, no sessionStorage write, nothing sent; the form stays as filled.
+    var formErr = document.getElementById(p + 'form-err');
+    if (formErr) formErr.textContent = '';
+    if (navigator.onLine === false) {
+      if (formErr) formErr.textContent = 'You seem to be offline. Please reconnect, or call us at (844) 435-1633.';
       return;
     }
 
     var btn = form.querySelector('button[type="submit"]');
-    if (btn) { btn.disabled = true; btn.textContent = 'Sending…'; }
+    if (btn) { btn.setAttribute('data-lp2-label', btn.textContent); btn.disabled = true; btn.textContent = 'Sending…'; }
 
     // The same three steps the inline form takes, so the lead lands in the same place:
     // the thank-you page reads on-lead to greet the visitor, __onSendLead carries the
@@ -1551,7 +1609,7 @@ const leadFields = (prefix, v2) =>
   leadField(prefix, 'phone', 'Phone', 'tel', 'tel') +
   leadField(prefix, 'email', 'Email', 'email', 'email') +
   leadField(prefix, 'business', 'Business name', 'text', 'organization', true) +
-  (v2 ? '' :
+  (v2 ? `        <p class="lp2-err lp2-form-err" id="${prefix}form-err" role="alert"></p>\n` :
   '        <div class="lp2-hp" aria-hidden="true">\n' +
   `          <label for="${prefix}website">Company website</label>\n` +
   `          <input id="${prefix}website" name="website" type="text" tabindex="-1" autoComplete="off" />\n` +
@@ -1754,6 +1812,35 @@ export function transform(html, { replaceExactly, v2 = false, hero = null }) {
       1,
       'v2: bottom form tracking'
     );
+
+    // The same wording the other three forms now use (see the validator in
+    // LP2_MODAL_JS_V2), so a lead sees one set of messages wherever they type.
+    out = replaceExactly(
+      out,
+      `    if (!f.phone.trim()) e.phone = 'Please enter a phone number.';
+    else if (digits.length < 10) e.phone = 'Please enter a 10-digit phone number.';
+    if (!f.email.trim()) e.email = 'Please enter your email.';
+    else if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]{2,}$/.test(f.email.trim())) e.email = 'That email address does not look right.';`,
+      `    if (!f.phone.trim()) e.phone = 'Please enter a phone number so we can call you back.';
+    else if (digits.length < 10) e.phone = digits.length >= 7 ? 'Please include your area code (10 digits).' : 'Please enter a 10-digit phone number.';
+    if (!f.email.trim()) e.email = 'Please enter your email address.';
+    else if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]{2,}$/.test(f.email.trim())) e.email = 'That email address does not look right. Example: name@company.com';`,
+      1,
+      'v2: bottom form messages'
+    );
+    // Its three message <p>s were 13px brown-gold text with no role, so a screen reader
+    // heard nothing and a sighted visitor on a phone could miss it. role="alert" makes
+    // it announced the moment the <sc-if> renders it; the light red is 9.27:1 on the
+    // #141414 band (the field border is in LP2_V2_CSS, keyed off this <p>).
+    for (const [id, label] of [['e-name', 'name'], ['e-phone', 'phone'], ['e-email', 'email']]) {
+      out = replaceExactly(
+        out,
+        `<p id="${id}" style="margin: 6px 0 0; font-size: 13px; line-height: 18px; color: var(--color-accent-300);">`,
+        `<p id="${id}" role="alert" style="margin: 6px 0 0; font-size: 14px; line-height: 20px; font-weight: 600; color: #FF9E94;">`,
+        1,
+        `v2: bottom form ${label} message`
+      );
+    }
   }
 
   // ---- v2: email optional in the chat --------------------------------------
