@@ -341,6 +341,7 @@ html[data-lp2-modal] .lp2-modal { display: block; position: fixed; inset: 0; z-i
 html[data-lp2-modal] body { overflow: hidden; }
 .lp2-modal-back { position: absolute; inset: 0; background: color-mix(in srgb, #141414 76%, transparent); }
 .lp2-modal-panel {
+  --lp2-px: clamp(22px, 3vw, 32px); --lp2-py: clamp(22px, 3vw, 32px);
   position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
   width: min(520px, calc(100vw - 32px));
   max-height: min(88vh, 760px);
@@ -350,13 +351,21 @@ html[data-lp2-modal] body { overflow: hidden; }
      position: relative, which beat this rule's position: absolute and left the panel
      sitting in the flow at content height instead of filling the sheet. */
   border: 1px solid var(--color-divider);
-  padding: clamp(22px, 3vw, 32px); box-shadow: var(--shadow-lg);
+  padding: var(--lp2-py) var(--lp2-px); box-shadow: var(--shadow-lg);
 }
+.lp2-modal-panel:focus { outline: none; }
+/* Sticky, not absolute: on a short phone the four-field sheet scrolls, and an absolute X
+   scrolled away with it, leaving no visible way out. The margins put it where the
+   absolute one sat (8px from the top and right edge of the panel) and net to zero height
+   in the flow (-(py-8) + 44 + (py-52) = 0); 'top' is offset by the panel's own padding
+   because a sticky offset is measured from the scroller's content box, not its border.
+   It only needs a backdrop once content scrolls underneath it. */
 .lp2-modal-x {
-  position: absolute; top: 8px; right: 8px;
+  position: sticky; top: calc(8px - var(--lp2-py)); z-index: 2;
+  margin: calc(8px - var(--lp2-py)) calc(8px - var(--lp2-px)) calc(var(--lp2-py) - 52px) auto;
   width: 44px; height: 44px; padding: 0;
   display: flex; align-items: center; justify-content: center;
-  background: none; border: 0; cursor: pointer; color: var(--color-text);
+  background: color-mix(in srgb, var(--color-bg) 90%, transparent); border: 0; cursor: pointer; color: var(--color-text);
 }
 .lp2-modal-x:hover { color: var(--color-accent-700); }
 .lp2-modal-eyebrow {
@@ -410,6 +419,7 @@ html[data-lp2-modal] body { overflow: hidden; }
    browsers without dvh, which would otherwise drop the cap altogether. */
 @media (max-width: 760px) {
   .lp2-modal-panel {
+    --lp2-px: 20px; --lp2-py: 20px;
     left: 0; right: 0; top: auto; bottom: 0; transform: none;
     width: auto; max-height: 86vh; max-height: 86dvh; padding: 20px 20px 28px;
   }
@@ -926,6 +936,24 @@ html[data-lp2-modal] [style*="left: 16px; bottom: 96px; z-index: 90;"] {
 .input[aria-invalid="true"] { border-color: #B3261E !important; box-shadow: 0 0 0 1px #B3261E; }
 .lp2-mid .input[aria-invalid="true"] { border-color: #FF9E94 !important; box-shadow: 0 0 0 1px #FF9E94; }
 #tour input:has(+ p[id^="e-"]) { border-color: #FF9E94 !important; box-shadow: 0 0 0 1px #FF9E94; }
+
+/* ---- the popup says "something opened" ----
+   It used to appear in a single frame, which on a phone reads as a flicker rather than
+   as the form the visitor just asked for. A 160ms fade and a 12px rise, using the
+   individual translate property so the panel's own centring transform is left alone.
+   Deliberately tiny: the +300ms modal_open check needs the panel on screen by then, and
+   with this much travel its rectangle is inside the viewport from the first frame. */
+@media (prefers-reduced-motion: no-preference) {
+  html[data-lp2-modal] .lp2-modal-back { animation: lp2-fade .16s ease-out; }
+  html[data-lp2-modal] .lp2-modal-panel { animation: lp2-rise .16s ease-out; }
+}
+@keyframes lp2-fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes lp2-rise { from { opacity: 0; translate: 0 12px; } to { opacity: 1; translate: 0 0; } }
+
+/* The header's Check Availability was 39px tall on a phone, under the 44px a thumb needs. */
+@media (max-width: 760px) {
+  a[data-cta-loc="header"] { min-height: 44px; }
+}
 </style>
 `;
 
@@ -1255,6 +1283,10 @@ const LP2_MODAL_JS_V2 = String.raw`
     try { coarse = window.matchMedia('(hover: none), (pointer: coarse)').matches; } catch (err) { /* assume desktop */ }
     var first = document.getElementById('lp2-name');
     if (first && !coarse) setTimeout(function () { first.focus(); }, 0);
+    // On touch, focus the dialog itself rather than a field: a screen reader lands in the
+    // sheet instead of staying on the page behind it, and no keyboard opens unasked.
+    var dlg = document.querySelector('[data-lp2-panel]');
+    if (dlg && coarse) { try { dlg.focus({ preventScroll: true }); } catch (err) { /* focus options unsupported */ } }
     // Guaranteed open: a CTA click always tries to open the modal, but the attribute
     // write above is never trusted on its own — verify shortly after that the panel
     // is actually on screen, and if it is not, send the visitor to a form that works
@@ -1328,8 +1360,8 @@ const LP2_MODAL_JS_V2 = String.raw`
   // Three forms share this handler: the modal (lp2-), the mid-page section
   // (lp2-mid-) and the hero (hero-). All three are built by the same field() helper
   // and differ only in their id prefix and the tag they send, so one validator
-  // serves all three — copied from validate() in the page's own runtime, with email
-  // optional to match every other lead path on this page.
+  // serves all three — copied from validate() in the page's own runtime. Email is
+  // required here, as on the closing form; only the chat treats it as optional.
   var FORMS = {
     'lp2-form': { prefix: 'lp2-', tag: 'modal' },
     'lp2-mid-form': { prefix: 'lp2-mid-', tag: 'mid-page' },
@@ -2389,7 +2421,7 @@ export function transform(html, { replaceExactly, v2 = false, hero = null }) {
     const modal =
       '<div class="lp2-modal">\n' +
       '    <div class="lp2-modal-back" data-lp2-close></div>\n' +
-      '    <div class="lp2-modal-panel" data-lp2-panel role="dialog" aria-modal="true" aria-labelledby="lp2-modal-title">\n' +
+      '    <div class="lp2-modal-panel" data-lp2-panel role="dialog" aria-modal="true" aria-labelledby="lp2-modal-title"' + (v2 ? ' tabindex="-1"' : '') + '>\n' +
       '      <button type="button" class="lp2-modal-x" data-lp2-close aria-label="Close">' +
       '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12"></path><path d="M18 6L6 18"></path></svg>' +
       '</button>\n' +
