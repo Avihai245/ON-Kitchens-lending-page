@@ -959,9 +959,45 @@ const LP2_V2_HEAD_JS = `
     try {
       window.dataLayer = window.dataLayer || [];
       window.dataLayer.push(Object.assign({ event: name }, params || {}));
-    } catch (err) { /* never let a tag break the page */ }
+    } catch (err) { lp2Tag('lp2_track_err', name); }
     try { window.clarity && window.clarity('event', name); } catch (err) { /* Clarity is not installed on this site yet */ }
   };
+
+  // Where a "Maximum call stack size exceeded" comes from. Clarity reports the message
+  // but not which code recursed, and none of this page's own scripts can (reviewed end
+  // to end), so the cause is most likely a GTM tag, a second Clarity install or an
+  // in-app browser's injected script. These two Clarity custom tags make that visible
+  // in the next recordings: the throwing file and line plus the top function names, and
+  // whether the throw came out of our own dataLayer.push. Passive on purpose: no
+  // dataLayer event, no preventDefault, no change to what Clarity itself records.
+  // Clarity arrives late (deferred GTM), so a tag is retried for a few seconds.
+  var tagged = {};
+  function lp2Tag(key, value) {
+    if (tagged[key]) return;
+    tagged[key] = true;
+    var tries = 0;
+    (function send() {
+      try {
+        if (window.clarity) { window.clarity('set', key, String(value).slice(0, 255)); return; }
+      } catch (err) { return; }
+      if (++tries < 6) setTimeout(send, 2000);
+    })();
+  }
+  window.addEventListener('error', function (ev) {
+    try {
+      var msg = String((ev && ev.message) || (ev && ev.error && ev.error.message) || '');
+      if (!/call stack|too much recursion/i.test(msg)) return;
+      var file = String((ev && ev.filename) || '').split('?')[0].split('/');
+      var where = (file[2] || 'inline') + '/' + (file[file.length - 1] || '') + ':' + ((ev && ev.lineno) || 0);
+      var fns = [];
+      var lines = String((ev && ev.error && ev.error.stack) || '').split('\\n');
+      for (var i = 1; i < lines.length && fns.length < 3; i++) {
+        var m = /at\\s+([^\\s(]+)\\s*\\(/.exec(lines[i]);
+        if (m) fns.push(m[1]);
+      }
+      lp2Tag('js_overflow_src', where + ' ' + fns.join('<'));
+    } catch (err) { /* diagnostics must never throw */ }
+  });
 })();
 </script>
 `;
