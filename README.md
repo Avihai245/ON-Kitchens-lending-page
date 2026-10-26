@@ -1513,7 +1513,8 @@ Now: red text (6.17:1 on light, 9.27:1 on the dark band), a red border on the fi
 clears when the field is edited, the first bad field is centred, a 7-9 digit phone is told to add
 its area code, offline submits say so and show the phone number instead of redirecting to
 `/thank-you` as if the lead had been sent, and a button left on "Sending…" by a bfcache Back is
-restored. The suspected bare-`noValidate` bug (React reading `noValidate=""` as false) was tested
+restored. The offline notice appears once and a second tap sends the lead anyway, because
+`navigator.onLine` is a hint and some in-app browsers report false while connected. The suspected bare-`noValidate` bug (React reading `noValidate=""` as false) was tested
 and does not happen: all three forms have `noValidate` true after mount and after scroll.
 
 **The popup was never slow to open.** An attribute on `<html>` toggles it in one frame. Around
@@ -1548,7 +1549,8 @@ were already optimised, and the hero Vimeo loop stays as it is.
 
 **Video.** The click-to-play section drew 2 plays because it sat 70% down the page. It is now right
 after the reviews (about 37%), has a phones-only "Watch the kitchen video" link under the hero form,
-and a poster that reads as a video (full opacity, ringed 92px circle, caption). The section, `#film`,
+and a poster that reads as a video (full opacity, ringed 92px circle). A caption on the poster was
+tried and dropped: its text differed from the button's aria-label (WCAG 2.5.3). The section, `#film`,
 "Play the video", the aria-label and `openVideo` are unchanged. The move is its own commit.
 
 ## Known gaps, not addressed here

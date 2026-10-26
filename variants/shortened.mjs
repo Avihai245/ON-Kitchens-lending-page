@@ -959,8 +959,10 @@ html[data-lp2-modal] [style*="left: 16px; bottom: 96px; z-index: 90;"] {
    The click-to-play section was the 11th of 14 blocks with a dim, peopleless still and a
    small square play button, and drew 2 plays in a month. The link below the hero form
    (phones only; on desktop the hero is a two-column grid and a third child would add a
-   row) scrolls to it. The poster is shown at full opacity, slightly darkened so the label
-   reads, the button becomes a large ringed circle, and a caption says what it is. The
+   row) scrolls to it. The poster is shown at full opacity, slightly darkened so the
+   button reads, and the play button becomes a large ringed circle. (A caption on it was
+   tried and dropped: its text differed from the button's aria-label, which fails WCAG
+   2.5.3 Label in Name, and it crowded the ring at 320px.) The
    markup, the aria-label, the 'Play the video' text button and the iframe are untouched. */
 .lp2-hero-video-link { display: none; }
 @media (max-width: 760px) {
@@ -977,17 +979,15 @@ html[data-lp2-modal] [style*="left: 16px; bottom: 96px; z-index: 90;"] {
   width: 92px !important; height: 92px !important; border-radius: 50%;
   box-shadow: 0 0 0 10px color-mix(in srgb, #FAF8F5 30%, transparent), 0 10px 30px rgb(0 0 0 / 45%);
 }
-#film button[aria-label^="Play the"]::after {
-  content: "Watch the kitchen video"; position: absolute; left: 0; right: 0; bottom: 14px;
-  text-align: center; pointer-events: none;
-  font-family: var(--font-heading); font-weight: 600; font-size: 15px; letter-spacing: 0.1em;
-  text-transform: uppercase; color: #FAF8F5; text-shadow: 0 1px 8px rgb(0 0 0 / 60%);
-}
 
 /* ---- the hero rating is a link to the reviews, and now behaves like one ----
    It was a plain <div> that looked like a link: stars, 4.9, "380+ reviews" under the
-   headline. Tapping it did nothing. The padding grows the tap target to ~40px and the
+   headline. Tapping it did nothing. The padding grows the tap target to 34px and the
    matching negative margin gives the room back, so the layout does not move. */
+/* The accessibility panel's high-contrast mode forces every <p> inside a dark band white,
+   and the hero's light form card sits inside the dark hero, so its error text went white on
+   white. The card keeps its own ink; html + two classes outranks that rule. */
+html .lp2-hero-form-card .lp2-err { color: #B3261E !important; }
 a.lp2-rating { color: inherit; text-decoration: none; padding: 8px 0; margin: 10px 0 -8px; }
 a.lp2-rating:hover span:last-child { text-decoration: underline; }
 
@@ -1051,7 +1051,7 @@ const LP2_V2_HEAD_JS = `
     try {
       window.dataLayer = window.dataLayer || [];
       window.dataLayer.push(Object.assign({ event: name }, params || {}));
-    } catch (err) { lp2Tag('lp2_track_err', name); }
+    } catch (err) { try { lp2Tag('lp2_track_err', name); } catch (err2) { /* never let a tag break the page */ } }
     try { window.clarity && window.clarity('event', name); } catch (err) { /* Clarity is not installed on this site yet */ }
   };
 
@@ -1402,7 +1402,7 @@ const LP2_MODAL_JS_V2 = String.raw`
     var f = panel.querySelectorAll('button:not([disabled]), input, select, textarea, a[href]');
     if (!f.length) return;
     var first = f[0], last = f[f.length - 1];
-    if (ev.shiftKey && document.activeElement === first) { ev.preventDefault(); last.focus(); }
+    if (ev.shiftKey && (document.activeElement === first || document.activeElement === panel)) { ev.preventDefault(); last.focus(); }
     else if (!ev.shiftKey && document.activeElement === last) { ev.preventDefault(); first.focus(); }
   });
 
@@ -1567,6 +1567,7 @@ const LP2_MODAL_JS_V2 = String.raw`
   });
 
   function val(id) { var el = document.getElementById(id); return el ? el.value : ''; }
+  var offlineWarned = {};
 
   document.addEventListener('submit', function (ev) {
     var form = ev.target;
@@ -1587,7 +1588,7 @@ const LP2_MODAL_JS_V2 = String.raw`
     if (!f.fullName.trim() || f.fullName.trim().length < 2) e.fullName = 'Please enter your full name.';
     var digits = f.phone.replace(/[^0-9]/g, '');
     if (!f.phone.trim()) e.phone = 'Please enter a phone number so we can call you back.';
-    else if (digits.length < 10) e.phone = digits.length >= 7 ? 'Please include your area code (10 digits).' : 'Please enter a 10-digit phone number.';
+    else if (digits.length < 10) e.phone = 'Please enter all 10 digits, including the area code.';
     if (!f.email.trim()) e.email = 'Please enter your email address.';
     else if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(f.email.trim())) e.email = 'That email address does not look right. Example: name@company.com';
 
@@ -1602,11 +1603,12 @@ const LP2_MODAL_JS_V2 = String.raw`
       track('lead_form_error', { form: spec.tag, field: firstBad });
       var el = document.getElementById(IDS[firstBad]);
       if (el) {
-        // preventScroll, then centre the field only if it is not already comfortably on
-        // screen: the plain focus() jump left it under the sticky header or the on-screen
-        // keyboard with its message out of view, but scrolling a field that is already
-        // visible is just motion (and a scroll event the page did not need).
-        el.focus({ preventScroll: true });
+        // Plain focus() first, so the browser does whatever it always did (including
+        // making room for an on-screen keyboard), then centre the field only if it is
+        // still hugging an edge: the native scroll can leave it under the sticky header
+        // with its message out of view, but scrolling a field that is already comfortably
+        // on screen is just motion.
+        el.focus();
         var fr = el.getBoundingClientRect();
         var vh = window.innerHeight || 0;
         if (fr.top < 110 || fr.bottom > vh - 110) {
@@ -1617,12 +1619,16 @@ const LP2_MODAL_JS_V2 = String.raw`
     }
 
     // Offline: the beacon would be queued into nothing and the visitor would still land
-    // on the thank-you page as if it had worked. Say so instead, and give them the phone
-    // number. No event, no sessionStorage write, nothing sent; the form stays as filled.
+    // on the thank-you page as if it had worked. Say so once instead, and give them the
+    // phone number. No event, no sessionStorage write, nothing sent on that first tap; the
+    // form stays as filled. navigator.onLine is a hint, not a fact (some in-app browsers
+    // and VPN setups report false while connected), so a second tap goes through: losing
+    // a real lead to a wrong hint costs more than sending one that queues.
     var formErr = document.getElementById(p + 'form-err');
     if (formErr) formErr.textContent = '';
-    if (navigator.onLine === false) {
-      if (formErr) formErr.textContent = 'You seem to be offline. Please reconnect, or call us at (844) 435-1633.';
+    if (navigator.onLine === false && !offlineWarned[form.id]) {
+      offlineWarned[form.id] = true;
+      if (formErr) formErr.textContent = 'You seem to be offline. Reconnect and tap again, or call us at (844) 435-1633.';
       return;
     }
 
@@ -1909,7 +1915,7 @@ export function transform(html, { replaceExactly, v2 = false, hero = null }) {
     if (!f.email.trim()) e.email = 'Please enter your email.';
     else if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]{2,}$/.test(f.email.trim())) e.email = 'That email address does not look right.';`,
       `    if (!f.phone.trim()) e.phone = 'Please enter a phone number so we can call you back.';
-    else if (digits.length < 10) e.phone = digits.length >= 7 ? 'Please include your area code (10 digits).' : 'Please enter a 10-digit phone number.';
+    else if (digits.length < 10) e.phone = 'Please enter all 10 digits, including the area code.';
     if (!f.email.trim()) e.email = 'Please enter your email address.';
     else if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]{2,}$/.test(f.email.trim())) e.email = 'That email address does not look right. Example: name@company.com';`,
       1,
