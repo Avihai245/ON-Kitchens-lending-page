@@ -955,6 +955,35 @@ html[data-lp2-modal] [style*="left: 16px; bottom: 96px; z-index: 90;"] {
   a[data-cta-loc="header"] { min-height: 44px; }
 }
 
+/* ---- the video: findable from the hero, and a poster that reads as a video ----
+   The click-to-play section was the 11th of 14 blocks with a dim, peopleless still and a
+   small square play button, and drew 2 plays in a month. The link below the hero form
+   (phones only; on desktop the hero is a two-column grid and a third child would add a
+   row) scrolls to it. The poster is shown at full opacity, slightly darkened so the label
+   reads, the button becomes a large ringed circle, and a caption says what it is. The
+   markup, the aria-label, the 'Play the video' text button and the iframe are untouched. */
+.lp2-hero-video-link { display: none; }
+@media (max-width: 760px) {
+  .lp2-hero-video-link { display: block; order: 6; margin: 10px 0 0; text-align: center; }
+  .lp2-hero-video-link a {
+    display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 10px;
+    color: #FAF8F5; font-family: var(--font-heading); font-weight: 600; font-size: 15px;
+    letter-spacing: 0.08em; text-transform: uppercase; text-decoration: none;
+    border-bottom: 1px solid color-mix(in srgb, #FAF8F5 50%, transparent);
+  }
+}
+#film button[aria-label^="Play the"] img { opacity: 1 !important; filter: brightness(0.74); }
+#film button[aria-label^="Play the"] span[aria-hidden="true"] {
+  width: 92px !important; height: 92px !important; border-radius: 50%;
+  box-shadow: 0 0 0 10px color-mix(in srgb, #FAF8F5 30%, transparent), 0 10px 30px rgb(0 0 0 / 45%);
+}
+#film button[aria-label^="Play the"]::after {
+  content: "Watch the kitchen video"; position: absolute; left: 0; right: 0; bottom: 14px;
+  text-align: center; pointer-events: none;
+  font-family: var(--font-heading); font-weight: 600; font-size: 15px; letter-spacing: 0.1em;
+  text-transform: uppercase; color: #FAF8F5; text-shadow: 0 1px 8px rgb(0 0 0 / 60%);
+}
+
 /* ---- the hero rating is a link to the reviews, and now behaves like one ----
    It was a plain <div> that looked like a link: stars, 4.9, "380+ reviews" under the
    headline. Tapping it did nothing. The padding grows the tap target to ~40px and the
@@ -2606,6 +2635,7 @@ export function transform(html, { replaceExactly, v2 = false, hero = null }) {
           <p class="lp2-hero-form-phone">Prefer to talk? Call <a href="tel:+18444351633" data-phone-loc="hero">435-1633 (844)</a></p>
         </form>
       </div>
+      <p class="lp2-hero-video-link"><a href="#film"><svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" stroke="none" aria-hidden="true"><polygon points="6 3 21 12 6 21 6 3"></polygon></svg>Watch the kitchen video</a></p>
     </div>
   </section>`,
       1,
