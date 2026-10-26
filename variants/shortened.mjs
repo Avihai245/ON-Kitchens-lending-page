@@ -911,10 +911,6 @@ html[data-lp2-modal] [style*="left: 16px; bottom: 96px; z-index: 90;"] {
   font-size: 15px; line-height: 22px; padding: 5px 0;
   color: color-mix(in srgb, var(--color-text) 84%, transparent);
 }
-
-/* ---- the locations card is a click target everywhere but its own buttons ---- */
-.lp2-loc-card { cursor: pointer; }
-.lp2-loc-card a { cursor: pointer; }
 </style>
 `;
 
@@ -1408,18 +1404,6 @@ const LP2_MODAL_JS_V2 = String.raw`
     var a = ev.target && ev.target.closest && ev.target.closest('a[href^="tel:"]');
     if (!a) return;
     track('phone_click', { phone_location: a.getAttribute('data-phone-loc') || 'content' });
-  });
-
-  // The locations card is a <div>, not an <a>, precisely so its own "Check
-  // Availability" and "Get directions" buttons can be ordinary nested anchors —
-  // wrapping the whole card in a real <a> the way "make it all clickable" usually
-  // means would nest an anchor inside an anchor. A click that lands on either
-  // button takes its own href as normal; anywhere else on the card opens Maps.
-  document.addEventListener('click', function (ev) {
-    var card = ev.target && ev.target.closest && ev.target.closest('[data-maps-url]');
-    if (!card || (ev.target.closest && ev.target.closest('a'))) return;
-    var url = card.getAttribute('data-maps-url');
-    if (url) window.open(url, '_blank', 'noopener');
   });
 
   function val(id) { var el = document.getElementById(id); return el ? el.value : ''; }
@@ -2618,45 +2602,18 @@ export function transform(html, { replaceExactly, v2 = false, hero = null }) {
     );
   }
 
-  // ---- 20. v2: locations gets an address and a map, pricing drops out ---------
+  // ---- 20. v2: locations, pricing drops out -----------------------------------
   // Pre-copy-sweep text again for both pricing sentences below — see step 17's
   // note on why (LOCATION_COPY/COPY_DASHES run after this file, not before it).
   if (v2) {
-    // singleLocation() (scripts/build.mjs, shared/unconditional) already deleted
-    // the second card, the map iframes and the <address> element that used to sit
-    // here — there is no existing "Get directions" link or address to build on,
-    // only TODO placeholders per the brief, called out as a blocker in the report
-    // rather than an invented address. data-maps-url turns the whole card into a
-    // click target (see the delegated handler in LP2_MODAL_JS_V2) without nesting
-    // an anchor inside the "Check Availability" anchor already in it.
-    out = replaceExactly(
-      out,
-      `<h3 style="font-family: var(--font-heading); font-weight: 600; font-size: 30px; line-height: 32px; letter-spacing: 0.02em; text-transform: uppercase; margin: 0 0 12px;">USC / Central Los Angeles</h3>
-        <p style="margin: 0 0 20px; font-size: 15px; line-height: 24px; color: color-mix(in srgb, var(--color-text) 72%, transparent);">Open 24/7/365 · Free gated parking</p>
-        <div style="display: flex; flex-wrap: wrap; gap: 10px;">
-          <a href="#tour" class="btn btn-primary blueprint" data-cta-loc="locations" style="text-transform: uppercase; letter-spacing: 0.06em; font-size: 15px; padding: 13px 22px; min-height: 48px;">
-            Check Availability
-          </a>`,
-        `<h3 style="font-family: var(--font-heading); font-weight: 600; font-size: 30px; line-height: 32px; letter-spacing: 0.02em; text-transform: uppercase; margin: 0 0 12px;">USC / Central Los Angeles</h3>
-        <address style="margin: 0 0 8px; font-style: normal; font-size: 15px; line-height: 24px; color: color-mix(in srgb, var(--color-text) 72%, transparent);">TODO_ADDRESS</address>
-        <p style="margin: 0 0 20px; font-size: 15px; line-height: 24px; color: color-mix(in srgb, var(--color-text) 72%, transparent);">Open 24/7/365 · Free gated parking</p>
-        <div style="display: flex; flex-wrap: wrap; gap: 10px;">
-          <a href="#tour" class="btn btn-primary blueprint" data-cta-loc="locations" style="text-transform: uppercase; letter-spacing: 0.06em; font-size: 15px; padding: 13px 22px; min-height: 48px;">
-            Check Availability
-          </a>
-          <a href="TODO_MAPS_URL" target="_blank" rel="noopener" class="btn btn-secondary" style="text-transform: uppercase; letter-spacing: 0.06em; font-size: 15px; padding: 13px 22px; min-height: 48px;">
-            Get directions
-          </a>`,
-      1,
-      'v2: locations address + get-directions'
-    );
-    out = replaceExactly(
-      out,
-      '<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: clamp(28px, 4vw, 56px);">\n      <div>',
-      '<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: clamp(28px, 4vw, 56px);">\n      <div class="lp2-loc-card" data-maps-url="TODO_MAPS_URL">',
-      1,
-      'v2: locations card click target'
-    );
+    // The locations card ships as singleLocation() (scripts/build.mjs) leaves it:
+    // neighbourhood, hours, "Check Availability". This step used to add a
+    // "TODO_ADDRESS" line, a "Get directions" button and a card-wide click target,
+    // all pointing at placeholders because the business has not given a street
+    // address or a Maps link (README, "One location"). They shipped to production
+    // as visible text and a /TODO_MAPS_URL 404, so they are gone until real values
+    // exist; assertNoPlaceholders() (scripts/build.mjs) now fails the build if a
+    // TODO_ string ever reaches dist/ again.
     // "Terms and pricing depend on the space and the location — both are covered
     // on the tour." — its own footnote paragraph under the benefits sheet, purely
     // about pricing, so it comes out whole rather than being reworded.

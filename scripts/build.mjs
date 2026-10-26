@@ -2550,6 +2550,27 @@ async function removeCopyDashes() {
   console.log(`  copy pass          <- ${changed} sentence rewrite(s); no long dash left in reader-facing copy`);
 }
 
+/** No `TODO_` marker may reach dist/. A placeholder written into a replaceExactly()
+ *  replacement ships as whatever it literally says: "TODO_ADDRESS" as visible text and
+ *  href="TODO_MAPS_URL" as a relative link to a 404 were both live in production, and
+ *  nothing in the build looked at either. Checked over the raw HTML, not readerFacing(),
+ *  because the bad ones were an attribute value and a visible string and a script could
+ *  just as easily carry one. */
+async function assertNoPlaceholders() {
+  for (const page of await htmlPages()) {
+    const html = await readFile(join(OUT, page), 'utf8');
+    const found = html.match(/[^\n]{0,60}TODO_[A-Z0-9_]*[^\n]{0,40}/g);
+    if (found) {
+      throw new Error(
+        `[build] ${page}: ${found.length} unfilled TODO_ placeholder(s) would ship. ` +
+          `Fill them in, or remove the markup that carries them. Found:` +
+          found.map((f) => `\n[build]   …${f.trim()}…`).join('')
+      );
+    }
+  }
+  console.log('  placeholders       <- no TODO_ marker in any page');
+}
+
 /** Puts Google Tag Manager on every page in dist/, then proves it.
  *
  *  This runs once, last, over the finished output rather than being threaded through
@@ -3102,6 +3123,7 @@ async function main() {
   // Last, over the finished output: the copy pass, then GTM on every page in dist/.
   await assertChatCopy();
   await removeCopyDashes();
+  await assertNoPlaceholders();
   await tagEveryPage();
   await fingerprintAssets();
   // Every v2 page gets its own generated CSP block: the lead-submission
