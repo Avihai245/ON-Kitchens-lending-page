@@ -954,6 +954,26 @@ html[data-lp2-modal] [style*="left: 16px; bottom: 96px; z-index: 90;"] {
 @media (max-width: 760px) {
   a[data-cta-loc="header"] { min-height: 44px; }
 }
+
+/* ---- the hero rating is a link to the reviews, and now behaves like one ----
+   It was a plain <div> that looked like a link: stars, 4.9, "380+ reviews" under the
+   headline. Tapping it did nothing. The padding grows the tap target to ~40px and the
+   matching negative margin gives the room back, so the layout does not move. */
+a.lp2-rating { color: inherit; text-decoration: none; padding: 8px 0; margin: 10px 0 -8px; }
+a.lp2-rating:hover span:last-child { text-decoration: underline; }
+
+/* ---- phone links: a 44px tap area on a phone, no layout change ----
+   Inline 14-15px text links were about 20px tall. A pseudo-element grows the hit area
+   and takes no room (padding plus negative margins moved the line by a pixel); every gap
+   around these links is larger than the 12px it reaches. */
+@media (max-width: 760px) {
+  .lp2-hero-phone-line a, .lp2-hero-form-phone a, .lp2-mid-phone a, .lp2-modal-phone a {
+    position: relative;
+  }
+  .lp2-hero-phone-line a::after, .lp2-hero-form-phone a::after, .lp2-mid-phone a::after, .lp2-modal-phone a::after {
+    content: ""; position: absolute; inset: -12px -8px;
+  }
+}
 </style>
 `;
 
@@ -2332,12 +2352,12 @@ export function transform(html, { replaceExactly, v2 = false, hero = null }) {
       'stroke="none" aria-hidden="true"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 ' +
       '18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon></svg>';
     const rating =
-      '<div class="lp2-rating">\n' +
+      '<a class="lp2-rating" href="#reviews">\n' +
       '        <span class="stars" role="img" aria-label="Rated 4.9 out of 5 from more than 380 reviews">' +
       star.repeat(5) + '</span>\n' +
       '        <b>4.9</b>\n' +
       '        <span>&middot; 380+ reviews</span>\n' +
-      '      </div>\n      ';
+      '      </a>\n      ';
     const FACTS = '<ul style="list-style: none; margin: 34px 0 0; padding: 16px 0 0; border-top: 1px solid color-mix(in srgb, #FAF8F5 30%, transparent); display: flex; flex-wrap: wrap; gap: 10px 26px; font-family: var(--font-heading); font-weight: 600; font-size: 15px; letter-spacing: 0.08em; text-transform: uppercase; color: color-mix(in srgb, #FAF8F5 82%, transparent);">';
     out = replaceExactly(out, FACTS, rating + FACTS, 1, 'hero rating');
   }
@@ -3161,6 +3181,7 @@ export function transform(html, { replaceExactly, v2 = false, hero = null }) {
 <div id="lp2-hero-standin" style="position: fixed; top: 0; left: 0; width: 100%; height: clamp(600px, 82vh, 880px); z-index: 999999; background: #141414; overflow: hidden; display: grid; align-items: end;">
   <img src="assets/kitchen-hero.webp" alt="An operator plating meal-prep containers on a stainless steel workstation under a commercial exhaust hood" fetchpriority="high" style="position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block;">
   <div aria-hidden="true" style="position: absolute; inset: 0; background: color-mix(in srgb, #141414 66%, transparent);"></div>
+  <a href="tel:+18444351633" data-phone-loc="hero" style="position: absolute; top: 16px; right: 16px; z-index: 2; display: inline-flex; align-items: center; min-height: 44px; padding: 0 16px; background: #FAF8F5; color: #141414; font-family: var(--font-heading); font-weight: 600; font-size: 15px; letter-spacing: 0.04em; text-decoration: none;">Call (844) 435-1633</a>
   <div style="position: relative; width: 100%; max-width: clamp(1240px, 90vw, 1760px); margin: 0 auto; padding: 0 clamp(20px, 5vw, 72px) 60px;">
     <h1 style="font-family: var(--font-heading); font-weight: 600; font-size: clamp(44px, 6.4vw, 88px); line-height: 1.03; letter-spacing: 0.01em; text-transform: uppercase; margin: 0 0 0 -0.052em; color: #FAF8F5; text-shadow: 0 1px 24px rgba(20, 20, 20, 0.45);">
       <span style="display: block;">${hero.lines[0]}</span>
