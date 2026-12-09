@@ -100,7 +100,8 @@ function jsonLd() {
   const data = {
     '@context': 'https://schema.org',
     '@type': 'LocalBusiness',
-    name: 'ŌN Kitchens – Van Nuys',
+    // Spelled as the brief gives it, without the macron.
+    name: 'ON Kitchens – Van Nuys',
     url: CANONICAL,
     telephone: '+1-844-435-1633',
     address: {

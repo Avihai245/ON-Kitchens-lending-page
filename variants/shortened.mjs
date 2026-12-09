@@ -2871,6 +2871,49 @@ export function transform(html, { replaceExactly, v2 = false, hero = null }) {
       1,
       'v2: drop final-CTA pricing clause'
     );
+
+    // Two kitchens, each with its street address, "Get directions" and "Call": task 1 of
+    // the developer brief of 9 Dec 2026 ("Replace the 4 existing pages"), built from its
+    // description and its "After" screenshot. Van Nuys first, as in that screenshot. The
+    // section is rebuilt whole rather than patched, because singleLocation() (shared
+    // with /lp, which keeps its one-location card) left a single card and a disabled
+    // phone comment in it. LOCATION_PAGES in scripts/build.mjs lets these four pages
+    // name both addresses; assertTwoKitchens() proves both cards ship.
+    {
+      const [before, , after] = slice(out, OPEN.locations, 'two-kitchen locations');
+      const BTN = 'text-transform: uppercase; letter-spacing: 0.06em; font-size: 15px; padding: 13px 22px; min-height: 48px;';
+      const MUTED = 'margin: 0 0 20px; font-size: 15px; line-height: 24px; color: color-mix(in srgb, var(--color-text) 72%, transparent);';
+      const card = (name, street, cityLine, note) => {
+        const maps = 'https://www.google.com/maps/search/?api=1&amp;query=' +
+          encodeURIComponent(`${street}, ${cityLine}`).replace(/%20/g, '+');
+        return `      <div>
+        <h3 style="font-family: var(--font-heading); font-weight: 600; font-size: 30px; line-height: 32px; letter-spacing: 0.02em; text-transform: uppercase; margin: 0 0 12px;">${name}</h3>
+        <address style="margin: 0 0 8px; font-style: normal; font-size: 17px; line-height: 27px;">${street}<br />${cityLine}</address>
+        <p style="${MUTED}">${note}</p>
+        <div style="display: flex; flex-wrap: wrap; gap: 10px;">
+          <a href="#tour" class="btn btn-primary blueprint" data-cta-loc="locations" style="${BTN}">
+            Check Availability
+          </a>
+          <a href="${maps}" target="_blank" rel="noopener" class="btn btn-secondary" style="${BTN}">
+            Get directions
+          </a>
+          <a href="tel:+18444351633" data-phone-loc="locations" class="btn btn-secondary" style="${BTN}">
+            Call (844) 435-1633
+          </a>
+        </div>
+      </div>`;
+      };
+      const section = `<section id="locations" data-rev style="${WIDE} padding: clamp(48px, 6vw, 96px) var(--edge);">
+    <span style="display: block; font-size: 13px; line-height: 12px; letter-spacing: 0.14em; text-transform: uppercase; font-weight: 600; color: var(--color-accent-700); margin-bottom: 12px;">07 · Locations</span>
+    <hr style="height: 1px; border: 0; margin: 0 0 clamp(28px, 4vw, 44px); background: var(--color-divider);" />
+    <h2 style="font-family: var(--font-heading); font-weight: 600; font-size: clamp(30px, 3.6vw, 46px); line-height: 1.06; letter-spacing: 0.01em; text-transform: uppercase; margin: 0 0 clamp(32px, 4vw, 52px); max-width: 24ch;">Two kitchens in Los Angeles</h2>
+    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: clamp(28px, 4vw, 56px);">
+${card('Van Nuys / San Fernando Valley', '15136 Stagg St', 'Van Nuys, CA 91405', 'Monthly or hourly rental')}
+${card('USC / Central Los Angeles', '1870 W Washington Blvd', 'Los Angeles, CA 90007', 'Open 24/7/365 · Free gated parking')}
+    </div>
+  </section>`;
+      out = before + section + after;
+    }
   }
 
   // ---- 21. v2: hero video on phones — tried off, put back -----------------------

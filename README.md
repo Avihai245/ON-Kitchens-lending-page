@@ -632,7 +632,8 @@ home page's variant first and then changes only what is specific to Van Nuys, so
 What differs from the home page:
 
 - **Head:** the brief's title and description, `<link rel="canonical">` to
-  `https://onkitchensla.com/van-nuys`, and a `LocalBusiness` JSON-LD block.
+  `https://onkitchensla.com/van-nuys`, and a `LocalBusiness` JSON-LD block (named
+  "ON Kitchens – Van Nuys", spelled as the brief gives it).
 - **One `<h1>`.** The template prints the headline three times (the static stand-in, the
   desktop headline and the phone headline). The desktop one stays `<h1>`; the other two are
   `<div>`s with the same look, the phone one with `role="heading" aria-level="1"` because the
@@ -903,6 +904,18 @@ then replaces, leaving it observing a detached element. That was measured failin
 was fixed.
 
 ### One location
+
+**Superseded on the four v2 pages (Dec 2026).** The business runs two kitchens again, and
+task 1 of the developer brief of 9 Dec 2026 puts both in `#locations` on `/`,
+`/ghost-kitchen`, `/catering-health-permit` and `/fda-food-facility-registration`: Van Nuys
+(15136 Stagg St, Van Nuys, CA 91405, monthly or hourly rental) and USC (1870 W Washington
+Blvd, Los Angeles, CA 90007, open 24/7/365, free gated parking), each with "Check
+Availability", "Get directions" (Google Maps) and "Call". The section is rebuilt in step 20 of
+`variants/shortened.mjs`; `LOCATION_PAGES` in `scripts/build.mjs` lets those pages name both
+addresses and `assertTwoKitchens()` fails the build if a card goes missing. The rest of those
+pages (hero, footer) still names USC / Central Los Angeles only, as the brief asks. `/lp` keeps
+the one-location card described below, and `STALE_LOCATIONS` still applies to it.
+
 
 The site advertised two facilities, Van Nuys and Washington Blvd, and the business now runs
 one in **USC / Central Los Angeles**. That is not a find-and-replace: the second location

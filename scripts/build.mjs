@@ -2325,6 +2325,28 @@ function assertNoindexed(html, label) {
  *    Tagging it would add two unpredictable pageviews per session and wreck both bounce
  *    rate and pages-per-session. If map interaction is ever worth measuring, postMessage
  *    to the parent's dataLayer rather than put a second container in the frame. */
+/** The four v2 pages show both kitchens in #locations: two street addresses, two Google
+ *  Maps links, two call buttons. Proven per page so a re-export or an edit that drops a
+ *  card fails the build instead of quietly shipping one kitchen. */
+function assertTwoKitchens(page, html) {
+  const i = html.indexOf('<section id="locations"');
+  const j = html.indexOf('</section>', i);
+  if (i === -1 || j === -1) throw new Error(`[build] ${page}: no #locations section.`);
+  const sec = html.slice(i, j);
+  const n = (re) => (sec.match(re) || []).length;
+  const checks = [
+    ['addresses', n(/<address/g), 2],
+    ['Google Maps links', n(/href="https:\/\/www\.google\.com\/maps\//g), 2],
+    ['call buttons', n(/href="tel:\+18444351633"/g), 2],
+  ];
+  for (const [what, got, want] of checks) {
+    if (got !== want) throw new Error(`[build] ${page}: #locations has ${got} ${what}, expected ${want}.`);
+  }
+  if (!sec.includes('15136 Stagg St') || !sec.includes('1870 W Washington Blvd')) {
+    throw new Error(`[build] ${page}: #locations is missing one of the two street addresses.`);
+  }
+}
+
 /** /van-nuys is the page the Van Nuys ads land on, and the brief for it is specific about
  *  its head and its claims, so those are proven on every build rather than trusted. */
 function assertVanNuys(html) {
@@ -2519,8 +2541,15 @@ const STALE_LOCATIONS = ['Van Nuys', 'Washington Blvd', 'Stagg St', '91405', '90
 /** Pages that are ABOUT one of the places STALE_LOCATIONS bans everywhere else, and the
  *  identifiers each may print. /van-nuys is the Van Nuys kitchen's own page, and its last
  *  line points to the USC kitchen on Washington Blvd; every other page keeps the ban. */
+const TWO_KITCHENS = ['Van Nuys', 'Stagg St', '91405', 'Washington Blvd', '90007'];
 const LOCATION_PAGES = {
   'van-nuys.html': ['Van Nuys', 'Stagg St', '91405', 'Washington Blvd'],
+  // The four v2 pages list both kitchens in #locations (developer brief of 9 Dec 2026,
+  // task 1); assertTwoKitchens() proves both cards are there.
+  'index.html': TWO_KITCHENS,
+  'ghost-kitchen.html': TWO_KITCHENS,
+  'catering-health-permit.html': TWO_KITCHENS,
+  'fda-food-facility-registration.html': TWO_KITCHENS,
 };
 
 /** Everything a reader or a screen reader actually receives: markup minus the machinery,
@@ -3195,6 +3224,9 @@ async function main() {
   await assertNoPlaceholders();
   // After the copy pass, so a LOCATION_COPY rewrite that put "Central Los Angeles" back
   // on the Van Nuys page is caught too.
+  for (const page of Object.keys(LOCATION_PAGES).filter((p) => p !== 'van-nuys.html')) {
+    assertTwoKitchens(page, await readFile(join(OUT, page), 'utf8'));
+  }
   if (PAGES.some((p) => p.outFile === 'van-nuys.html')) {
     assertVanNuys(await readFile(join(OUT, 'van-nuys.html'), 'utf8'));
   }
