@@ -619,6 +619,47 @@ fails the build with the anchor quoted rather than silently shipping the old hea
 saying which. The meta descriptions are reader-facing text, so the existing copy sweep
 applies to them too: an em dash or a closed location in one of them fails the build.
 
+## /van-nuys
+
+The page every Van Nuys ad points to, built from the developer brief of 9 Dec 2026. It is
+a `PAGES` entry like the three campaign pages (`slug: 'van-nuys'`, so its leads arrive with
+`page=van-nuys` and the full `pageUrl`), served at `/van-nuys` from a flat `van-nuys.html`
+with no redirect, and it has its own variant, `variants/van-nuys.mjs`. That variant runs the
+home page's variant first and then changes only what is specific to Van Nuys, so
+`variants/shortened.mjs` is untouched and `/`, `/ghost-kitchen`, `/catering-health-permit`,
+`/fda-food-facility-registration`, `/lp` and `/thank-you` build byte-for-byte as before.
+
+What differs from the home page:
+
+- **Head:** the brief's title and description, `<link rel="canonical">` to
+  `https://onkitchensla.com/van-nuys`, and a `LocalBusiness` JSON-LD block.
+- **One `<h1>`.** The template prints the headline three times (the static stand-in, the
+  desktop headline and the phone headline). The desktop one stays `<h1>`; the other two are
+  `<div>`s with the same look, the phone one with `role="heading" aria-level="1"` because the
+  desktop `<h1>` is `display: none` on a phone.
+- **Copy:** eyebrow, headline and sub-headline; the facts row shows the street address; a
+  "kitchen in the Valley" section after the partner logos; "What is in the Van Nuys kitchen";
+  "Who cooks here" (the brief's four lines); "Hourly or monthly" and "Permits and Health
+  Department"; a location card with the address, "Get directions" (Google Maps) and "Call";
+  the brief's FAQ; the footer address; the sticky bar. The last line of the location section
+  links to `/`: "our 24/7 kitchen near USC, 1870 W Washington Blvd".
+- **No unconfirmed claims.** "24/7" and "free gated parking" are true at USC and not yet
+  confirmed for Van Nuys, so the hero badge, the "how it works" step, the sticky bar and the
+  "Also included" list that state them are not on this page.
+
+**The facts still to confirm live in one object**, `VAN_NUYS` at the top of
+`variants/van-nuys.mjs`: hours, parking, `has247`, hourly price, monthly minimum, booking,
+kitchen sizes, equipment, schema.org opening hours, and the photos. A field left `null` keeps
+its row, badge or FAQ answer off the page; fill it in and rebuild, nothing else changes. The
+photos are the site's existing kitchen photographs until real Van Nuys ones arrive (alt text
+describes what is in them and says nothing about where they were taken).
+
+**Guards.** `assertNoPlaceholders()` fails the build on any `TODO_` or `CONFIRM` string.
+`assertVanNuys()` proves, after the copy pass, one `<h1>`, the canonical, a parseable
+`LocalBusiness` JSON-LD, no "Central Los Angeles" in the copy and USC exactly once.
+`STALE_LOCATIONS` still bans Van Nuys, Stagg St and the rest on every other page;
+`LOCATION_PAGES` exempts this page for the identifiers it is about.
+
 ## The /lp duplicate
 
 `/lp` is the original landing page, kept at a secondary URL — see "The old `/lp2` address"
@@ -1474,6 +1515,84 @@ and off: exactly two boxes differ, and they are the two links.
    `scripts/build.mjs` — those need the final domain, so they were left out.
 
 Nothing here provisions AWS resources or sets environment variables.
+
+## The Clarity round: 30 days, 608 sessions
+
+Seven problems came out of the Microsoft Clarity export. What each turned out to be, and
+what changed. Event names and params, GTM wiring, field ids and names, `FORM_NAMES` and the
+webhook payload are untouched by all of it.
+
+**A placeholder shipped to production.** `/TODO_MAPS_URL/` was real: step 20 of
+`variants/shortened.mjs` added a "Get directions" button with `href="TODO_MAPS_URL"`, a card-wide
+click handler that `window.open()`ed `data-maps-url="TODO_MAPS_URL"` (a relative URL, so a 404
+on any tap of the card), and an `<address>` that rendered the literal text `TODO_ADDRESS`. The
+business has not given a street address or a Maps link (see "One location"), so all three are
+gone; the card keeps the neighbourhood, the hours and "Check Availability".
+`assertNoPlaceholders()` in `scripts/build.mjs` now fails the build if any `TODO_` string
+reaches `dist/`. When a real Maps link exists, add a plain `<a href="https://www.google.com/maps/...">`
+and strip that address from the `STALE_LOCATIONS` check first (USC is zip 90007, which it bans).
+
+**"Maximum call stack size exceeded" is not in this repo's code.** Every inline script, all
+three MutationObservers, `support.js`, `rewriteRuntime()` and the chat widget were read for
+self-triggering code and there is none; our own `dataLayer.push` and `clarity()` calls sit in
+try/catch, so an overflow there cannot reach Clarity. The error reaches Clarity with its real message
+rather than the masked "Script error.", which points to same-origin code: most likely an inline script from a GTM
+Custom HTML tag, a second Clarity install, or an in-app browser (Facebook and Instagram, which
+`fbclid` suggests). Two passive Clarity custom tags now say which: `js_overflow_src` (file, line
+and top function names of the first call-stack RangeError) and `lp2_track_err` (our own
+`dataLayer.push` threw). No dataLayer event is added. To find the cause: read the error's source
+file in Clarity, segment it by browser, and in GTM look for Custom HTML tags that wrap or
+re-push `dataLayer`, tags on "All Custom Events" that push again, and Clarity loading twice.
+
+**`lead_form_error` is validation, not delivery.** It fires only from the client validators
+(hero, mid-page and popup in `LP2_MODAL_JS_V2`; the closing form in the export's own `validate()`).
+Delivery is fire-and-forget with an opaque response, so a webhook failure can never be shown.
+Email is required (commit `5d91b07`, a deliberate decision), so a blank or malformed email and a
+phone under 10 digits are the likely drivers. The error was 13px brown text, the field showed
+nothing, a corrected field kept its message and the focus jump could leave it under the keyboard.
+Now: red text (6.17:1 on light, 9.27:1 on the dark band), a red border on the field, the message
+clears when the field is edited, the first bad field is centred, a 7-9 digit phone is told to add
+its area code, offline submits say so and show the phone number instead of redirecting to
+`/thank-you` as if the lead had been sent, and a button left on "Sending…" by a bfcache Back is
+restored. The offline notice appears once and a second tap sends the lead anyway, because
+`navigator.onLine` is a hint and some in-app browsers report false while connected. The suspected bare-`noValidate` bug (React reading `noValidate=""` as false) was tested
+and does not happen: all three forms have `noValidate` true after mount and after scroll.
+
+**The popup was never slow to open.** An attribute on `<html>` toggles it in one frame. Around
+it: the X is now sticky (it scrolled away on short phones), the sheet fades in over 160ms with
+the individual `translate` property (the panel's centring `transform` is kept, and the panel
+stays inside the viewport so the +300ms `modal_open` check is unaffected), the dialog takes focus
+on touch (no keyboard), and the header CTA is 44px tall on phones. The 40% CTA-to-form figure is
+probably distorted by measurement: "Check Availability" is also the submit label on the hero, mid,
+popup and closing forms, so a text-keyed smart event counts form submits as CTA clicks, and
+`window.clarity` does not exist until deferred GTM injects Clarity, so the `clarity('event')`
+call on the first tap is lost. A queue stub (`window.clarity = window.clarity || function () {
+(clarity.q = clarity.q || []).push(arguments) }`) would fix the second, but was **not** shipped:
+if the GTM Clarity tag guards on `window.clarity` already being a function it would stop Clarity
+loading altogether, and that container is not visible from here. Check the tag first.
+
+**Dead clicks.** The static hero stand-in (`position: fixed`, z-index 999999, about 82% of the first
+screen) holds the page until React mounts, 1.5s or more on a throttled phone, and every tap on it
+was dead. It now carries a "Call (844) 435-1633" link (`data-phone-loc="hero"`, so the existing
+`phone_click` tracks it). The hero rating, a `<div>` that read as a link, is now `<a href="#reviews">`.
+Phone links in the hero, forms and popup get a 44px hit area from a pseudo-element, with no layout
+change. Left alone on purpose: the popup backdrop (taps are ignored because 12 of 14 popup opens
+closed accidentally), the swipe tracks (v2 dropped their hint deliberately) and the partner and
+review marquees (unproven, and stopping them would remove the passive social proof on phones).
+
+**Scroll depth.** Measured at 390px the page is about 12,100px in 14 sections; the 39.5% average ends
+just inside "How it works". The biggest blocks are Kitchens (1,650px), Reviews (1,400px), the
+mid-page form (1,010px) and the benefits sheet (1,000px). The CSS-only candidates (tighter spec-list
+rows, a shorter "Who it's for" photo) are worth roughly 150px by estimate, which is not worth the
+visual risk, so none shipped; what would move the number is a content decision
+(shorter Kitchens list, fewer testimonials above the fold), not layout. Images, fonts and scripts
+were already optimised, and the hero Vimeo loop stays as it is.
+
+**Video.** The click-to-play section drew 2 plays because it sat 70% down the page. It is now right
+after the reviews (about 37%), has a phones-only "Watch the kitchen video" link under the hero form,
+and a poster that reads as a video (full opacity, ringed 92px circle). A caption on the poster was
+tried and dropped: its text differed from the button's aria-label (WCAG 2.5.3). The section, `#film`,
+"Play the video", the aria-label and `openVideo` are unchanged. The move is its own commit.
 
 ## Known gaps, not addressed here
 

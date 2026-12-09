@@ -341,6 +341,7 @@ html[data-lp2-modal] .lp2-modal { display: block; position: fixed; inset: 0; z-i
 html[data-lp2-modal] body { overflow: hidden; }
 .lp2-modal-back { position: absolute; inset: 0; background: color-mix(in srgb, #141414 76%, transparent); }
 .lp2-modal-panel {
+  --lp2-px: clamp(22px, 3vw, 32px); --lp2-py: clamp(22px, 3vw, 32px);
   position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
   width: min(520px, calc(100vw - 32px));
   max-height: min(88vh, 760px);
@@ -350,13 +351,21 @@ html[data-lp2-modal] body { overflow: hidden; }
      position: relative, which beat this rule's position: absolute and left the panel
      sitting in the flow at content height instead of filling the sheet. */
   border: 1px solid var(--color-divider);
-  padding: clamp(22px, 3vw, 32px); box-shadow: var(--shadow-lg);
+  padding: var(--lp2-py) var(--lp2-px); box-shadow: var(--shadow-lg);
 }
+.lp2-modal-panel:focus { outline: none; }
+/* Sticky, not absolute: on a short phone the four-field sheet scrolls, and an absolute X
+   scrolled away with it, leaving no visible way out. The margins put it where the
+   absolute one sat (8px from the top and right edge of the panel) and net to zero height
+   in the flow (-(py-8) + 44 + (py-52) = 0); 'top' is offset by the panel's own padding
+   because a sticky offset is measured from the scroller's content box, not its border.
+   It only needs a backdrop once content scrolls underneath it. */
 .lp2-modal-x {
-  position: absolute; top: 8px; right: 8px;
+  position: sticky; top: calc(8px - var(--lp2-py)); z-index: 2;
+  margin: calc(8px - var(--lp2-py)) calc(8px - var(--lp2-px)) calc(var(--lp2-py) - 52px) auto;
   width: 44px; height: 44px; padding: 0;
   display: flex; align-items: center; justify-content: center;
-  background: none; border: 0; cursor: pointer; color: var(--color-text);
+  background: color-mix(in srgb, var(--color-bg) 90%, transparent); border: 0; cursor: pointer; color: var(--color-text);
 }
 .lp2-modal-x:hover { color: var(--color-accent-700); }
 .lp2-modal-eyebrow {
@@ -410,6 +419,7 @@ html[data-lp2-modal] body { overflow: hidden; }
    browsers without dvh, which would otherwise drop the cap altogether. */
 @media (max-width: 760px) {
   .lp2-modal-panel {
+    --lp2-px: 20px; --lp2-py: 20px;
     left: 0; right: 0; top: auto; bottom: 0; transform: none;
     width: auto; max-height: 86vh; max-height: 86dvh; padding: 20px 20px 28px;
   }
@@ -912,9 +922,87 @@ html[data-lp2-modal] [style*="left: 16px; bottom: 96px; z-index: 90;"] {
   color: color-mix(in srgb, var(--color-text) 84%, transparent);
 }
 
-/* ---- the locations card is a click target everywhere but its own buttons ---- */
-.lp2-loc-card { cursor: pointer; }
-.lp2-loc-card a { cursor: pointer; }
+/* ---- lead form errors: red, bordered, readable ----
+   The messages were 13px brown (accent-700) text under the field and aria-invalid set
+   nothing visible, so a failed submit on a phone read as "the button did nothing".
+   Red on the light grounds (hero card, popup): #B3261E is 6.17:1 on #FAF8F5. The mid
+   form and the closing form sit on the dark band, where a lighter red is needed:
+   #FF9E94 is 9.27:1 on #141414. The closing form's inputs are styled inline by the
+   export and its error <p> carries no aria-invalid, so its field border keys off the
+   <p> that follows the input. */
+.lp2-err { color: #B3261E; font-size: 14px; line-height: 20px; font-weight: 600; }
+.lp2-mid .lp2-err { color: #FF9E94; }
+.lp2-form-err { margin: 0; text-align: center; }
+.input[aria-invalid="true"] { border-color: #B3261E !important; box-shadow: 0 0 0 1px #B3261E; }
+.lp2-mid .input[aria-invalid="true"] { border-color: #FF9E94 !important; box-shadow: 0 0 0 1px #FF9E94; }
+#tour input:has(+ p[id^="e-"]) { border-color: #FF9E94 !important; box-shadow: 0 0 0 1px #FF9E94; }
+
+/* ---- the popup says "something opened" ----
+   It used to appear in a single frame, which on a phone reads as a flicker rather than
+   as the form the visitor just asked for. A 160ms fade and a 12px rise, using the
+   individual translate property so the panel's own centring transform is left alone.
+   Deliberately tiny: the +300ms modal_open check needs the panel on screen by then, and
+   with this much travel its rectangle is inside the viewport from the first frame. */
+@media (prefers-reduced-motion: no-preference) {
+  html[data-lp2-modal] .lp2-modal-back { animation: lp2-fade .16s ease-out; }
+  html[data-lp2-modal] .lp2-modal-panel { animation: lp2-rise .16s ease-out; }
+}
+@keyframes lp2-fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes lp2-rise { from { opacity: 0; translate: 0 12px; } to { opacity: 1; translate: 0 0; } }
+
+/* The header's Check Availability was 39px tall on a phone, under the 44px a thumb needs. */
+@media (max-width: 760px) {
+  a[data-cta-loc="header"] { min-height: 44px; }
+}
+
+/* ---- the video: findable from the hero, and a poster that reads as a video ----
+   The click-to-play section was the 11th of 14 blocks with a dim, peopleless still and a
+   small square play button, and drew 2 plays in a month. The link below the hero form
+   (phones only; on desktop the hero is a two-column grid and a third child would add a
+   row) scrolls to it. The poster is shown at full opacity, slightly darkened so the
+   button reads, and the play button becomes a large ringed circle. (A caption on it was
+   tried and dropped: its text differed from the button's aria-label, which fails WCAG
+   2.5.3 Label in Name, and it crowded the ring at 320px.) The
+   markup, the aria-label, the 'Play the video' text button and the iframe are untouched. */
+.lp2-hero-video-link { display: none; }
+@media (max-width: 760px) {
+  .lp2-hero-video-link { display: block; order: 6; margin: 10px 0 0; text-align: center; }
+  .lp2-hero-video-link a {
+    display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 10px;
+    color: #FAF8F5; font-family: var(--font-heading); font-weight: 600; font-size: 15px;
+    letter-spacing: 0.08em; text-transform: uppercase; text-decoration: none;
+    border-bottom: 1px solid color-mix(in srgb, #FAF8F5 50%, transparent);
+  }
+}
+#film button[aria-label^="Play the"] img { opacity: 1 !important; filter: brightness(0.74); }
+#film button[aria-label^="Play the"] span[aria-hidden="true"] {
+  width: 92px !important; height: 92px !important; border-radius: 50%;
+  box-shadow: 0 0 0 10px color-mix(in srgb, #FAF8F5 30%, transparent), 0 10px 30px rgb(0 0 0 / 45%);
+}
+
+/* ---- the hero rating is a link to the reviews, and now behaves like one ----
+   It was a plain <div> that looked like a link: stars, 4.9, "380+ reviews" under the
+   headline. Tapping it did nothing. The padding grows the tap target to 34px and the
+   matching negative margin gives the room back, so the layout does not move. */
+/* The accessibility panel's high-contrast mode forces every <p> inside a dark band white,
+   and the hero's light form card sits inside the dark hero, so its error text went white on
+   white. The card keeps its own ink; html + two classes outranks that rule. */
+html .lp2-hero-form-card .lp2-err { color: #B3261E !important; }
+a.lp2-rating { color: inherit; text-decoration: none; padding: 8px 0; margin: 10px 0 -8px; }
+a.lp2-rating:hover span:last-child { text-decoration: underline; }
+
+/* ---- phone links: a 44px tap area on a phone, no layout change ----
+   Inline 14-15px text links were about 20px tall. A pseudo-element grows the hit area
+   and takes no room (padding plus negative margins moved the line by a pixel); every gap
+   around these links is larger than the 12px it reaches. */
+@media (max-width: 760px) {
+  .lp2-hero-phone-line a, .lp2-hero-form-phone a, .lp2-mid-phone a, .lp2-modal-phone a {
+    position: relative;
+  }
+  .lp2-hero-phone-line a::after, .lp2-hero-form-phone a::after, .lp2-mid-phone a::after, .lp2-modal-phone a::after {
+    content: ""; position: absolute; inset: -12px -8px;
+  }
+}
 </style>
 `;
 
@@ -963,9 +1051,45 @@ const LP2_V2_HEAD_JS = `
     try {
       window.dataLayer = window.dataLayer || [];
       window.dataLayer.push(Object.assign({ event: name }, params || {}));
-    } catch (err) { /* never let a tag break the page */ }
+    } catch (err) { try { lp2Tag('lp2_track_err', name); } catch (err2) { /* never let a tag break the page */ } }
     try { window.clarity && window.clarity('event', name); } catch (err) { /* Clarity is not installed on this site yet */ }
   };
+
+  // Where a "Maximum call stack size exceeded" comes from. Clarity reports the message
+  // but not which code recursed, and none of this page's own scripts can (reviewed end
+  // to end), so the cause is most likely a GTM tag, a second Clarity install or an
+  // in-app browser's injected script. These two Clarity custom tags make that visible
+  // in the next recordings: the throwing file and line plus the top function names, and
+  // whether the throw came out of our own dataLayer.push. Passive on purpose: no
+  // dataLayer event, no preventDefault, no change to what Clarity itself records.
+  // Clarity arrives late (deferred GTM), so a tag is retried for a few seconds.
+  var tagged = {};
+  function lp2Tag(key, value) {
+    if (tagged[key]) return;
+    tagged[key] = true;
+    var tries = 0;
+    (function send() {
+      try {
+        if (window.clarity) { window.clarity('set', key, String(value).slice(0, 255)); return; }
+      } catch (err) { return; }
+      if (++tries < 6) setTimeout(send, 2000);
+    })();
+  }
+  window.addEventListener('error', function (ev) {
+    try {
+      var msg = String((ev && ev.message) || (ev && ev.error && ev.error.message) || '');
+      if (!/call stack|too much recursion/i.test(msg)) return;
+      var file = String((ev && ev.filename) || '').split('?')[0].split('/');
+      var where = (file[2] || 'inline') + '/' + (file[file.length - 1] || '') + ':' + ((ev && ev.lineno) || 0);
+      var fns = [];
+      var lines = String((ev && ev.error && ev.error.stack) || '').split('\\n');
+      for (var i = 1; i < lines.length && fns.length < 3; i++) {
+        var m = /at\\s+([^\\s(]+)\\s*\\(/.exec(lines[i]);
+        if (m) fns.push(m[1]);
+      }
+      lp2Tag('js_overflow_src', where + ' ' + fns.join('<'));
+    } catch (err) { /* diagnostics must never throw */ }
+  });
 })();
 </script>
 `;
@@ -1208,6 +1332,10 @@ const LP2_MODAL_JS_V2 = String.raw`
     try { coarse = window.matchMedia('(hover: none), (pointer: coarse)').matches; } catch (err) { /* assume desktop */ }
     var first = document.getElementById('lp2-name');
     if (first && !coarse) setTimeout(function () { first.focus(); }, 0);
+    // On touch, focus the dialog itself rather than a field: a screen reader lands in the
+    // sheet instead of staying on the page behind it, and no keyboard opens unasked.
+    var dlg = document.querySelector('[data-lp2-panel]');
+    if (dlg && coarse) { try { dlg.focus({ preventScroll: true }); } catch (err) { /* focus options unsupported */ } }
     // Guaranteed open: a CTA click always tries to open the modal, but the attribute
     // write above is never trusted on its own — verify shortly after that the panel
     // is actually on screen, and if it is not, send the visitor to a form that works
@@ -1274,15 +1402,15 @@ const LP2_MODAL_JS_V2 = String.raw`
     var f = panel.querySelectorAll('button:not([disabled]), input, select, textarea, a[href]');
     if (!f.length) return;
     var first = f[0], last = f[f.length - 1];
-    if (ev.shiftKey && document.activeElement === first) { ev.preventDefault(); last.focus(); }
+    if (ev.shiftKey && (document.activeElement === first || document.activeElement === panel)) { ev.preventDefault(); last.focus(); }
     else if (!ev.shiftKey && document.activeElement === last) { ev.preventDefault(); first.focus(); }
   });
 
   // Three forms share this handler: the modal (lp2-), the mid-page section
   // (lp2-mid-) and the hero (hero-). All three are built by the same field() helper
   // and differ only in their id prefix and the tag they send, so one validator
-  // serves all three — copied from validate() in the page's own runtime, with email
-  // optional to match every other lead path on this page.
+  // serves all three — copied from validate() in the page's own runtime. Email is
+  // required here, as on the closing form; only the chat treats it as optional.
   var FORMS = {
     'lp2-form': { prefix: 'lp2-', tag: 'modal' },
     'lp2-mid-form': { prefix: 'lp2-mid-', tag: 'mid-page' },
@@ -1410,19 +1538,36 @@ const LP2_MODAL_JS_V2 = String.raw`
     track('phone_click', { phone_location: a.getAttribute('data-phone-loc') || 'content' });
   });
 
-  // The locations card is a <div>, not an <a>, precisely so its own "Check
-  // Availability" and "Get directions" buttons can be ordinary nested anchors —
-  // wrapping the whole card in a real <a> the way "make it all clickable" usually
-  // means would nest an anchor inside an anchor. A click that lands on either
-  // button takes its own href as normal; anywhere else on the card opens Maps.
-  document.addEventListener('click', function (ev) {
-    var card = ev.target && ev.target.closest && ev.target.closest('[data-maps-url]');
-    if (!card || (ev.target.closest && ev.target.closest('a'))) return;
-    var url = card.getAttribute('data-maps-url');
-    if (url) window.open(url, '_blank', 'noopener');
+  // A message goes away as soon as the visitor starts fixing the field it is about.
+  // Until now it stayed on screen until the next submit, so a corrected field still
+  // read as wrong. The closing form clears its own (the export's onInput); this covers
+  // the three forms that share this script. Capture phase and delegated, like the
+  // lead_form_start listener above, because the DC runtime can replace the nodes.
+  document.addEventListener('input', function (ev) {
+    var t = ev.target;
+    var id = t && t.id;
+    var m = id && /^(hero-|lp2-mid-|lp2-)(name|phone|email)$/.exec(id);
+    if (!m) return;
+    var msg = document.getElementById(id + '-err');
+    if (msg && msg.textContent) msg.textContent = '';
+    if (t.getAttribute('aria-invalid') === 'true') t.setAttribute('aria-invalid', 'false');
+    var fe = document.getElementById(m[1] + 'form-err');
+    if (fe && fe.textContent) fe.textContent = '';
+  }, true);
+
+  // Back from /thank-you can restore this page from the back/forward cache exactly as
+  // it was left: submit button disabled and reading "Sending…", with nothing left to
+  // click. Put the button back so the form is usable again.
+  window.addEventListener('pageshow', function (ev) {
+    if (!ev.persisted) return;
+    Object.keys(FORMS).forEach(function (fid) {
+      var b = document.querySelector('#' + fid + ' button[type="submit"]');
+      if (b && b.disabled) { b.disabled = false; b.textContent = b.getAttribute('data-lp2-label') || 'Check Availability'; }
+    });
   });
 
   function val(id) { var el = document.getElementById(id); return el ? el.value : ''; }
+  var offlineWarned = {};
 
   document.addEventListener('submit', function (ev) {
     var form = ev.target;
@@ -1442,10 +1587,10 @@ const LP2_MODAL_JS_V2 = String.raw`
     var e = {};
     if (!f.fullName.trim() || f.fullName.trim().length < 2) e.fullName = 'Please enter your full name.';
     var digits = f.phone.replace(/[^0-9]/g, '');
-    if (!f.phone.trim()) e.phone = 'Please enter a phone number.';
-    else if (digits.length < 10) e.phone = 'Please enter a 10-digit phone number.';
-    if (!f.email.trim()) e.email = 'Please enter your email.';
-    else if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(f.email.trim())) e.email = 'That email address does not look right.';
+    if (!f.phone.trim()) e.phone = 'Please enter a phone number so we can call you back.';
+    else if (digits.length < 10) e.phone = 'Please enter all 10 digits, including the area code.';
+    if (!f.email.trim()) e.email = 'Please enter your email address.';
+    else if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(f.email.trim())) e.email = 'That email address does not look right. Example: name@company.com';
 
     Object.keys(IDS).forEach(function (k) {
       var msg = document.getElementById(IDS[k] + '-err');
@@ -1457,12 +1602,38 @@ const LP2_MODAL_JS_V2 = String.raw`
     if (firstBad) {
       track('lead_form_error', { form: spec.tag, field: firstBad });
       var el = document.getElementById(IDS[firstBad]);
-      if (el) el.focus();
+      if (el) {
+        // Plain focus() first, so the browser does whatever it always did (including
+        // making room for an on-screen keyboard), then centre the field only if it is
+        // still hugging an edge: the native scroll can leave it under the sticky header
+        // with its message out of view, but scrolling a field that is already comfortably
+        // on screen is just motion.
+        el.focus();
+        var fr = el.getBoundingClientRect();
+        var vh = window.innerHeight || 0;
+        if (fr.top < 110 || fr.bottom > vh - 110) {
+          try { el.scrollIntoView({ block: 'center' }); } catch (err) { /* very old browsers */ }
+        }
+      }
+      return;
+    }
+
+    // Offline: the beacon would be queued into nothing and the visitor would still land
+    // on the thank-you page as if it had worked. Say so once instead, and give them the
+    // phone number. No event, no sessionStorage write, nothing sent on that first tap; the
+    // form stays as filled. navigator.onLine is a hint, not a fact (some in-app browsers
+    // and VPN setups report false while connected), so a second tap goes through: losing
+    // a real lead to a wrong hint costs more than sending one that queues.
+    var formErr = document.getElementById(p + 'form-err');
+    if (formErr) formErr.textContent = '';
+    if (navigator.onLine === false && !offlineWarned[form.id]) {
+      offlineWarned[form.id] = true;
+      if (formErr) formErr.textContent = 'You seem to be offline. Reconnect and tap again, or call us at (844) 435-1633.';
       return;
     }
 
     var btn = form.querySelector('button[type="submit"]');
-    if (btn) { btn.disabled = true; btn.textContent = 'Sending…'; }
+    if (btn) { btn.setAttribute('data-lp2-label', btn.textContent); btn.disabled = true; btn.textContent = 'Sending…'; }
 
     // The same three steps the inline form takes, so the lead lands in the same place:
     // the thank-you page reads on-lead to greet the visitor, __onSendLead carries the
@@ -1531,7 +1702,7 @@ const leadFields = (prefix, v2) =>
   leadField(prefix, 'phone', 'Phone', 'tel', 'tel') +
   leadField(prefix, 'email', 'Email', 'email', 'email') +
   leadField(prefix, 'business', 'Business name', 'text', 'organization', true) +
-  (v2 ? '' :
+  (v2 ? `        <p class="lp2-err lp2-form-err" id="${prefix}form-err" role="alert"></p>\n` :
   '        <div class="lp2-hp" aria-hidden="true">\n' +
   `          <label for="${prefix}website">Company website</label>\n` +
   `          <input id="${prefix}website" name="website" type="text" tabindex="-1" autoComplete="off" />\n` +
@@ -1734,6 +1905,35 @@ export function transform(html, { replaceExactly, v2 = false, hero = null }) {
       1,
       'v2: bottom form tracking'
     );
+
+    // The same wording the other three forms now use (see the validator in
+    // LP2_MODAL_JS_V2), so a lead sees one set of messages wherever they type.
+    out = replaceExactly(
+      out,
+      `    if (!f.phone.trim()) e.phone = 'Please enter a phone number.';
+    else if (digits.length < 10) e.phone = 'Please enter a 10-digit phone number.';
+    if (!f.email.trim()) e.email = 'Please enter your email.';
+    else if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]{2,}$/.test(f.email.trim())) e.email = 'That email address does not look right.';`,
+      `    if (!f.phone.trim()) e.phone = 'Please enter a phone number so we can call you back.';
+    else if (digits.length < 10) e.phone = 'Please enter all 10 digits, including the area code.';
+    if (!f.email.trim()) e.email = 'Please enter your email address.';
+    else if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]{2,}$/.test(f.email.trim())) e.email = 'That email address does not look right. Example: name@company.com';`,
+      1,
+      'v2: bottom form messages'
+    );
+    // Its three message <p>s were 13px brown-gold text with no role, so a screen reader
+    // heard nothing and a sighted visitor on a phone could miss it. role="alert" makes
+    // it announced the moment the <sc-if> renders it; the light red is 9.27:1 on the
+    // #141414 band (the field border is in LP2_V2_CSS, keyed off this <p>).
+    for (const [id, label] of [['e-name', 'name'], ['e-phone', 'phone'], ['e-email', 'email']]) {
+      out = replaceExactly(
+        out,
+        `<p id="${id}" style="margin: 6px 0 0; font-size: 13px; line-height: 18px; color: var(--color-accent-300);">`,
+        `<p id="${id}" role="alert" style="margin: 6px 0 0; font-size: 14px; line-height: 20px; font-weight: 600; color: #FF9E94;">`,
+        1,
+        `v2: bottom form ${label} message`
+      );
+    }
   }
 
   // ---- v2: email optional in the chat --------------------------------------
@@ -2181,6 +2381,27 @@ export function transform(html, { replaceExactly, v2 = false, hero = null }) {
   // behind it.
   out = moveBefore(out, OPEN.reviews, OPEN.howItWorks, 'reviews');
 
+  // ---- 13b. v2: the video follows the proof ------------------------------------
+  // The click-to-play film was the 11th of 14 blocks, about 70% of the way down a phone
+  // (8.7k of 12k px) and past where the average visitor stops scrolling (39.5% in the
+  // last 30 days of Clarity data), which is where its 2 plays in a month came from.
+  // Straight after the reviews it lands at about 37%: "here are 380 people who did this,
+  // here is the kitchen they cook in". Reviews are light and the film is a dark band, so
+  // the light/dark rhythm of the sections around it survives, and the dark CTA strip
+  // that used to sit directly above the film now sits above Locations instead. The
+  // section itself is untouched, so #film, "Play the video", the poster button and the
+  // "Watch the video" / "Watch the kitchen video" links all keep working. Runs after
+  // step 13 so the film lands behind the reviews rather than in front of them. Its own
+  // commit, so it is one revert if the order should go back.
+  if (v2) {
+    out = moveBefore(
+      out,
+      '<section data-band="dark" id="film" aria-label="Watch the kitchens"',
+      OPEN.howItWorks,
+      'film'
+    );
+  }
+
   // ---- 14. the rating moves to where it can still change a mind ---------------
   // 4.9 out of 380+ reviews is the page's strongest trust signal and it lived at ~55%
   // of the scroll, inside the reviews section. A visitor deciding whether this page
@@ -2193,12 +2414,12 @@ export function transform(html, { replaceExactly, v2 = false, hero = null }) {
       'stroke="none" aria-hidden="true"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 ' +
       '18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon></svg>';
     const rating =
-      '<div class="lp2-rating">\n' +
+      '<a class="lp2-rating" href="#reviews">\n' +
       '        <span class="stars" role="img" aria-label="Rated 4.9 out of 5 from more than 380 reviews">' +
       star.repeat(5) + '</span>\n' +
       '        <b>4.9</b>\n' +
       '        <span>&middot; 380+ reviews</span>\n' +
-      '      </div>\n      ';
+      '      </a>\n      ';
     const FACTS = '<ul style="list-style: none; margin: 34px 0 0; padding: 16px 0 0; border-top: 1px solid color-mix(in srgb, #FAF8F5 30%, transparent); display: flex; flex-wrap: wrap; gap: 10px 26px; font-family: var(--font-heading); font-weight: 600; font-size: 15px; letter-spacing: 0.08em; text-transform: uppercase; color: color-mix(in srgb, #FAF8F5 82%, transparent);">';
     out = replaceExactly(out, FACTS, rating + FACTS, 1, 'hero rating');
   }
@@ -2282,7 +2503,7 @@ export function transform(html, { replaceExactly, v2 = false, hero = null }) {
     const modal =
       '<div class="lp2-modal">\n' +
       '    <div class="lp2-modal-back" data-lp2-close></div>\n' +
-      '    <div class="lp2-modal-panel" data-lp2-panel role="dialog" aria-modal="true" aria-labelledby="lp2-modal-title">\n' +
+      '    <div class="lp2-modal-panel" data-lp2-panel role="dialog" aria-modal="true" aria-labelledby="lp2-modal-title"' + (v2 ? ' tabindex="-1"' : '') + '>\n' +
       '      <button type="button" class="lp2-modal-x" data-lp2-close aria-label="Close">' +
       '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12"></path><path d="M18 6L6 18"></path></svg>' +
       '</button>\n' +
@@ -2447,6 +2668,7 @@ export function transform(html, { replaceExactly, v2 = false, hero = null }) {
           <p class="lp2-hero-form-phone">Prefer to talk? Call <a href="tel:+18444351633" data-phone-loc="hero">435-1633 (844)</a></p>
         </form>
       </div>
+      <p class="lp2-hero-video-link"><a href="#film"><svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" stroke="none" aria-hidden="true"><polygon points="6 3 21 12 6 21 6 3"></polygon></svg>Watch the kitchen video</a></p>
     </div>
   </section>`,
       1,
@@ -2618,45 +2840,18 @@ export function transform(html, { replaceExactly, v2 = false, hero = null }) {
     );
   }
 
-  // ---- 20. v2: locations gets an address and a map, pricing drops out ---------
+  // ---- 20. v2: locations, pricing drops out -----------------------------------
   // Pre-copy-sweep text again for both pricing sentences below — see step 17's
   // note on why (LOCATION_COPY/COPY_DASHES run after this file, not before it).
   if (v2) {
-    // singleLocation() (scripts/build.mjs, shared/unconditional) already deleted
-    // the second card, the map iframes and the <address> element that used to sit
-    // here — there is no existing "Get directions" link or address to build on,
-    // only TODO placeholders per the brief, called out as a blocker in the report
-    // rather than an invented address. data-maps-url turns the whole card into a
-    // click target (see the delegated handler in LP2_MODAL_JS_V2) without nesting
-    // an anchor inside the "Check Availability" anchor already in it.
-    out = replaceExactly(
-      out,
-      `<h3 style="font-family: var(--font-heading); font-weight: 600; font-size: 30px; line-height: 32px; letter-spacing: 0.02em; text-transform: uppercase; margin: 0 0 12px;">USC / Central Los Angeles</h3>
-        <p style="margin: 0 0 20px; font-size: 15px; line-height: 24px; color: color-mix(in srgb, var(--color-text) 72%, transparent);">Open 24/7/365 · Free gated parking</p>
-        <div style="display: flex; flex-wrap: wrap; gap: 10px;">
-          <a href="#tour" class="btn btn-primary blueprint" data-cta-loc="locations" style="text-transform: uppercase; letter-spacing: 0.06em; font-size: 15px; padding: 13px 22px; min-height: 48px;">
-            Check Availability
-          </a>`,
-        `<h3 style="font-family: var(--font-heading); font-weight: 600; font-size: 30px; line-height: 32px; letter-spacing: 0.02em; text-transform: uppercase; margin: 0 0 12px;">USC / Central Los Angeles</h3>
-        <address style="margin: 0 0 8px; font-style: normal; font-size: 15px; line-height: 24px; color: color-mix(in srgb, var(--color-text) 72%, transparent);">TODO_ADDRESS</address>
-        <p style="margin: 0 0 20px; font-size: 15px; line-height: 24px; color: color-mix(in srgb, var(--color-text) 72%, transparent);">Open 24/7/365 · Free gated parking</p>
-        <div style="display: flex; flex-wrap: wrap; gap: 10px;">
-          <a href="#tour" class="btn btn-primary blueprint" data-cta-loc="locations" style="text-transform: uppercase; letter-spacing: 0.06em; font-size: 15px; padding: 13px 22px; min-height: 48px;">
-            Check Availability
-          </a>
-          <a href="TODO_MAPS_URL" target="_blank" rel="noopener" class="btn btn-secondary" style="text-transform: uppercase; letter-spacing: 0.06em; font-size: 15px; padding: 13px 22px; min-height: 48px;">
-            Get directions
-          </a>`,
-      1,
-      'v2: locations address + get-directions'
-    );
-    out = replaceExactly(
-      out,
-      '<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: clamp(28px, 4vw, 56px);">\n      <div>',
-      '<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: clamp(28px, 4vw, 56px);">\n      <div class="lp2-loc-card" data-maps-url="TODO_MAPS_URL">',
-      1,
-      'v2: locations card click target'
-    );
+    // The locations card ships as singleLocation() (scripts/build.mjs) leaves it:
+    // neighbourhood, hours, "Check Availability". This step used to add a
+    // "TODO_ADDRESS" line, a "Get directions" button and a card-wide click target,
+    // all pointing at placeholders because the business has not given a street
+    // address or a Maps link (README, "One location"). They shipped to production
+    // as visible text and a /TODO_MAPS_URL 404, so they are gone until real values
+    // exist; assertNoPlaceholders() (scripts/build.mjs) now fails the build if a
+    // TODO_ string ever reaches dist/ again.
     // "Terms and pricing depend on the space and the location — both are covered
     // on the tour." — its own footnote paragraph under the benefits sheet, purely
     // about pricing, so it comes out whole rather than being reworded.
@@ -3049,6 +3244,7 @@ export function transform(html, { replaceExactly, v2 = false, hero = null }) {
 <div id="lp2-hero-standin" style="position: fixed; top: 0; left: 0; width: 100%; height: clamp(600px, 82vh, 880px); z-index: 999999; background: #141414; overflow: hidden; display: grid; align-items: end;">
   <img src="assets/kitchen-hero.webp" alt="An operator plating meal-prep containers on a stainless steel workstation under a commercial exhaust hood" fetchpriority="high" style="position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block;">
   <div aria-hidden="true" style="position: absolute; inset: 0; background: color-mix(in srgb, #141414 66%, transparent);"></div>
+  <a href="tel:+18444351633" data-phone-loc="hero" style="position: absolute; top: 16px; right: 16px; z-index: 2; display: inline-flex; align-items: center; min-height: 44px; padding: 0 16px; background: #FAF8F5; color: #141414; font-family: var(--font-heading); font-weight: 600; font-size: 15px; letter-spacing: 0.04em; text-decoration: none;">Call (844) 435-1633</a>
   <div style="position: relative; width: 100%; max-width: clamp(1240px, 90vw, 1760px); margin: 0 auto; padding: 0 clamp(20px, 5vw, 72px) 60px;">
     <h1 style="font-family: var(--font-heading); font-weight: 600; font-size: clamp(44px, 6.4vw, 88px); line-height: 1.03; letter-spacing: 0.01em; text-transform: uppercase; margin: 0 0 0 -0.052em; color: #FAF8F5; text-shadow: 0 1px 24px rgba(20, 20, 20, 0.45);">
       <span style="display: block;">${hero.lines[0]}</span>
