@@ -661,6 +661,28 @@ describes what is in them and says nothing about where they were taken).
 `STALE_LOCATIONS` still bans Van Nuys, Stagg St and the rest on every other page;
 `LOCATION_PAGES` exempts this page for the identifiers it is about.
 
+### /van-nuys: image delivery and the inlined stylesheet
+
+PageSpeed work scoped to `/van-nuys` only; every other page builds byte-for-byte as before.
+`optimizeDelivery()` at the end of `variants/van-nuys.mjs` points this page at NEW files that sit
+next to the originals (the originals are untouched):
+
+- **Hero (LCP):** `kitchen-hero-1600.webp` (same 1600x900 frame, WebP q75) everywhere, and on a
+  portrait phone `kitchen-hero-m.webp`, the 1125x900 centre slice that `object-fit: cover` shows
+  there anyway, at full resolution. Both images (the static stand-in and React's) are
+  `<picture>`s with the same media query, and two `preload`s scoped to that media keep it at
+  one high-priority fetch.
+- **Gallery, video poster, review screenshots:** `srcset`/`sizes` over resized copies
+  (`walk-in-480/740/960`, `prep-rail-*`, `delivery-line-*`, `prep-rail-opt-480/740`,
+  `reviews/<name>-400/560`).
+- **Partner logos:** `partners/<name>-192.webp` (2x their 96px maximum) with `width`/`height`.
+- **Design-system stylesheet:** the render-blocking `<link>` in `<head>` is replaced by the same
+  CSS inline. The second `<link>` inside `<helmet>` stays: React appends it after mount and it
+  decides `--font-heading`/`--font-body` from then on, so removing it changed computed styles.
+
+Variants are generated from the originals with Pillow (the script used is in the PR that added
+them); re-run it if an original image changes.
+
 ## The /lp duplicate
 
 `/lp` is the original landing page, kept at a secondary URL — see "The old `/lp2` address"
