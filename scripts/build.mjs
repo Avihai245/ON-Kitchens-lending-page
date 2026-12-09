@@ -2369,6 +2369,9 @@ const DEFER_GTM = new Set([
   'ghost-kitchen.html',
   'catering-health-permit.html',
   'fda-food-facility-registration.html',
+  // /van-nuys is the home page's design and runtime, so it carries the same main-thread
+  // cost that this deferral exists for; left off this list it loaded GTM eagerly.
+  'van-nuys.html',
 ]);
 
 /** Top-level directories under dist/ the sweep does not descend into. All three are
