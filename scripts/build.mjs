@@ -216,6 +216,39 @@ const PAGES = [
     },
   },
 
+  // /van-nuys: where every Van Nuys ad points. The home page's design, header, forms,
+  // chat, reviews and footer, with the copy, the location card, the FAQ and the head
+  // (canonical, LocalBusiness JSON-LD, one <h1>) rewritten for the Van Nuys kitchen by
+  // its own variant, which runs the shortened variant first and then changes only what
+  // is Van Nuys-specific. So the four pages above build byte-for-byte as before. The
+  // values the business still has to confirm (hours, parking, price, equipment) live
+  // in one object at the top of variants/van-nuys.mjs; see the README.
+  {
+    outFile: 'van-nuys.html',
+    slug: 'van-nuys',
+    variant: 'van-nuys',
+    v2: true,
+    title: 'Commercial Kitchen for Rent in Van Nuys | ŌN Kitchens',
+    description:
+      'Certified commercial kitchen at 15136 Stagg St, Van Nuys, in the San Fernando ' +
+      'Valley. Monthly or hourly rental. Book a tour: (844) 435-1633.',
+    hero: {
+      eyebrow: 'Commercial kitchen rental · Van Nuys / San Fernando Valley',
+      // One headline, "Commercial Kitchen for Rent in Van Nuys", set as the template's
+      // three lines. The trailing spaces keep the words apart in the <h1>'s text
+      // (the spans are display:block, which a crawler reading textContent ignores).
+      lines: ['Commercial Kitchen ', 'for Rent ', 'in Van Nuys'],
+      mobileLines: ['Commercial Kitchen for Rent ', 'in Van Nuys'],
+      sub:
+        'A certified commercial kitchen at 15136 Stagg St, Van Nuys, CA 91405. Rent it ' +
+        'monthly or by the hour. We go through permitting and Health Department setup ' +
+        'with you.',
+      // The phone hero shows the street address in the facts row right below this line,
+      // so the short sub-line carries the rental model instead of repeating it.
+      subShort: 'A certified commercial kitchen. Rent it monthly or by the hour.',
+    },
+  },
+
   // /lp: the original page, kept at a secondary URL so nothing that already linked to
   // it breaks. Carries noindex so it doesn't compete with / in search.
   { outFile: LP_FILE, slug: 'lp', robots: 'noindex, nofollow' },
@@ -2292,6 +2325,30 @@ function assertNoindexed(html, label) {
  *    Tagging it would add two unpredictable pageviews per session and wreck both bounce
  *    rate and pages-per-session. If map interaction is ever worth measuring, postMessage
  *    to the parent's dataLayer rather than put a second container in the frame. */
+/** /van-nuys is the page the Van Nuys ads land on, and the brief for it is specific about
+ *  its head and its claims, so those are proven on every build rather than trusted. */
+function assertVanNuys(html) {
+  const fail = (msg) => {
+    throw new Error(`[build] van-nuys.html: ${msg}`);
+  };
+  const h1 = (html.match(/<h1[\s>]/g) || []).length;
+  if (h1 !== 1) fail(`expected exactly one <h1>, found ${h1}.`);
+  const canon = html.match(/<link rel="canonical" href="([^"]+)">/g) || [];
+  if (canon.length !== 1 || !canon[0].includes('"https://onkitchensla.com/van-nuys"')) {
+    fail(`expected one canonical to https://onkitchensla.com/van-nuys, found ${canon.join(' ') || 'none'}.`);
+  }
+  const ld = html.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/);
+  let data = null;
+  try { data = ld && JSON.parse(ld[1]); } catch (err) { /* reported below */ }
+  if (!data || data['@type'] !== 'LocalBusiness' || !data.address || data.address.postalCode !== '91405') {
+    fail('the LocalBusiness JSON-LD is missing or does not parse.');
+  }
+  const text = readerFacing(html);
+  if (text.includes('Central Los Angeles')) fail('reader-facing copy still says "Central Los Angeles".');
+  const usc = (text.match(/USC/g) || []).length;
+  if (usc !== 1) fail(`USC should appear once (the "Also in Los Angeles" line), found ${usc}.`);
+}
+
 const UNTAGGED = new Set(['lp2.html', 'map.html']);
 
 /** Pages that get gtmHeadDeferred() instead of gtmHead() — see that function for
@@ -2456,6 +2513,13 @@ const LOCATION_COPY = [
 const STALE_LOCATIONS = ['Van Nuys', 'Washington Blvd', 'Stagg St', '91405', '90007',
   'Two facilities', 'loc=vannuys', 'loc=la'];
 
+/** Pages that are ABOUT one of the places STALE_LOCATIONS bans everywhere else, and the
+ *  identifiers each may print. /van-nuys is the Van Nuys kitchen's own page, and its last
+ *  line points to the USC kitchen on Washington Blvd; every other page keeps the ban. */
+const LOCATION_PAGES = {
+  'van-nuys.html': ['Van Nuys', 'Stagg St', '91405', 'Washington Blvd'],
+};
+
 /** Everything a reader or a screen reader actually receives: markup minus the machinery,
  *  minus <title>, which is allowlisted. Attribute values stay in scope on purpose — alt
  *  and aria-label are read aloud. */
@@ -2529,7 +2593,8 @@ async function removeCopyDashes() {
       }
     }
 
-    const stale = STALE_LOCATIONS.filter((w) => readerFacing(html).includes(w));
+    const allowed = LOCATION_PAGES[page] || [];
+    const stale = STALE_LOCATIONS.filter((w) => !allowed.includes(w) && readerFacing(html).includes(w));
     if (stale.length) {
       throw new Error(
         `[build] ${page} still names a location the business has left: ${stale.join(', ')}. ` +
@@ -2550,7 +2615,8 @@ async function removeCopyDashes() {
   console.log(`  copy pass          <- ${changed} sentence rewrite(s); no long dash left in reader-facing copy`);
 }
 
-/** No `TODO_` marker may reach dist/. A placeholder written into a replaceExactly()
+/** No `TODO_` or `CONFIRM` marker may reach dist/ (CONFIRM is how the developer brief
+ *  for /van-nuys marks facts the business has yet to supply). A placeholder written into a replaceExactly()
  *  replacement ships as whatever it literally says: "TODO_ADDRESS" as visible text and
  *  href="TODO_MAPS_URL" as a relative link to a 404 were both live in production, and
  *  nothing in the build looked at either. Checked over the raw HTML, not readerFacing(),
@@ -2559,16 +2625,16 @@ async function removeCopyDashes() {
 async function assertNoPlaceholders() {
   for (const page of await htmlPages()) {
     const html = await readFile(join(OUT, page), 'utf8');
-    const found = html.match(/[^\n]{0,60}TODO_[A-Z0-9_]*[^\n]{0,40}/g);
+    const found = html.match(/[^\n]{0,60}(?:TODO_[A-Z0-9_]*|CONFIRM)[^\n]{0,40}/g);
     if (found) {
       throw new Error(
-        `[build] ${page}: ${found.length} unfilled TODO_ placeholder(s) would ship. ` +
+        `[build] ${page}: ${found.length} unfilled TODO_/CONFIRM placeholder(s) would ship. ` +
           `Fill them in, or remove the markup that carries them. Found:` +
           found.map((f) => `\n[build]   …${f.trim()}…`).join('')
       );
     }
   }
-  console.log('  placeholders       <- no TODO_ marker in any page');
+  console.log('  placeholders       <- no TODO_ or CONFIRM marker in any page');
 }
 
 /** Puts Google Tag Manager on every page in dist/, then proves it.
@@ -3124,6 +3190,11 @@ async function main() {
   await assertChatCopy();
   await removeCopyDashes();
   await assertNoPlaceholders();
+  // After the copy pass, so a LOCATION_COPY rewrite that put "Central Los Angeles" back
+  // on the Van Nuys page is caught too.
+  if (PAGES.some((p) => p.outFile === 'van-nuys.html')) {
+    assertVanNuys(await readFile(join(OUT, 'van-nuys.html'), 'utf8'));
+  }
   await tagEveryPage();
   await fingerprintAssets();
   // Every v2 page gets its own generated CSP block: the lead-submission

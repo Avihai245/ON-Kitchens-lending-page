@@ -619,6 +619,47 @@ fails the build with the anchor quoted rather than silently shipping the old hea
 saying which. The meta descriptions are reader-facing text, so the existing copy sweep
 applies to them too: an em dash or a closed location in one of them fails the build.
 
+## /van-nuys
+
+The page every Van Nuys ad points to, built from the developer brief of 9 Dec 2026. It is
+a `PAGES` entry like the three campaign pages (`slug: 'van-nuys'`, so its leads arrive with
+`page=van-nuys` and the full `pageUrl`), served at `/van-nuys` from a flat `van-nuys.html`
+with no redirect, and it has its own variant, `variants/van-nuys.mjs`. That variant runs the
+home page's variant first and then changes only what is specific to Van Nuys, so
+`variants/shortened.mjs` is untouched and `/`, `/ghost-kitchen`, `/catering-health-permit`,
+`/fda-food-facility-registration`, `/lp` and `/thank-you` build byte-for-byte as before.
+
+What differs from the home page:
+
+- **Head:** the brief's title and description, `<link rel="canonical">` to
+  `https://onkitchensla.com/van-nuys`, and a `LocalBusiness` JSON-LD block.
+- **One `<h1>`.** The template prints the headline three times (the static stand-in, the
+  desktop headline and the phone headline). The desktop one stays `<h1>`; the other two are
+  `<div>`s with the same look, the phone one with `role="heading" aria-level="1"` because the
+  desktop `<h1>` is `display: none` on a phone.
+- **Copy:** eyebrow, headline and sub-headline; the facts row shows the street address; a
+  "kitchen in the Valley" section after the partner logos; "What is in the Van Nuys kitchen";
+  "Who cooks here" (the brief's four lines); "Hourly or monthly" and "Permits and Health
+  Department"; a location card with the address, "Get directions" (Google Maps) and "Call";
+  the brief's FAQ; the footer address; the sticky bar. The last line of the location section
+  links to `/`: "our 24/7 kitchen near USC, 1870 W Washington Blvd".
+- **No unconfirmed claims.** "24/7" and "free gated parking" are true at USC and not yet
+  confirmed for Van Nuys, so the hero badge, the "how it works" step, the sticky bar and the
+  "Also included" list that state them are not on this page.
+
+**The facts still to confirm live in one object**, `VAN_NUYS` at the top of
+`variants/van-nuys.mjs`: hours, parking, `has247`, hourly price, monthly minimum, booking,
+kitchen sizes, equipment, schema.org opening hours, and the photos. A field left `null` keeps
+its row, badge or FAQ answer off the page; fill it in and rebuild, nothing else changes. The
+photos are the site's existing kitchen photographs until real Van Nuys ones arrive (alt text
+describes what is in them and says nothing about where they were taken).
+
+**Guards.** `assertNoPlaceholders()` fails the build on any `TODO_` or `CONFIRM` string.
+`assertVanNuys()` proves, after the copy pass, one `<h1>`, the canonical, a parseable
+`LocalBusiness` JSON-LD, no "Central Los Angeles" in the copy and USC exactly once.
+`STALE_LOCATIONS` still bans Van Nuys, Stagg St and the rest on every other page;
+`LOCATION_PAGES` exempts this page for the identifiers it is about.
+
 ## The /lp duplicate
 
 `/lp` is the original landing page, kept at a secondary URL — see "The old `/lp2` address"

@@ -198,3 +198,19 @@ customHeaders:
       - key: 'Content-Security-Policy-Report-Only'
         value: "default-src 'self'; script-src 'self' 'unsafe-eval' 'sha256-JauNLayjQ2RiqxCjoRX57xNO4WoqHlnR468ibN3KP0I=' 'sha256-bjB8RPvhsCF3oaxsywn1uBhJuJIZgs1u2p9gbfdZtb4=' 'sha256-DBVgqoHKV4WA9Wlv50DO3LaQJhhDSyrEK8vUiMU+BkU=' 'sha256-q0PvztS1YEhB6VkizxWzbKj4H1DTdwvcDyuIMOSzjLU=' 'sha256-v5FUoO9d4ODAmirLOPujn5lSRR1BVByyD7se1h+l0EA=' 'sha256-hB4WUo7GLySAUU5BwU+kcWGggUUIbt1URzwu26ftkUU=' 'sha256-p6yaV2WJj3VpDiIIJVgoQLRcZgHcK78i0arEmhK8+8k=' https://www.googletagmanager.com https://connect.facebook.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: https://www.googletagmanager.com https://www.facebook.com https://*.vimeocdn.com; connect-src 'self' https://www.googletagmanager.com https://www.google-analytics.com https://www.facebook.com https://hooks.example-test-receiver.com; frame-src 'self' https://player.vimeo.com https://www.googletagmanager.com; object-src 'none'; base-uri 'self'; frame-ancestors 'self';"
       # END GENERATED CSP: fda-food-facility-registration
+  - pattern: '/van-nuys'
+    headers:
+      - key: 'Cross-Origin-Opener-Policy'
+        value: 'same-origin-allow-popups'
+      # BEGIN GENERATED CSP: van-nuys
+      - key: 'Content-Security-Policy-Report-Only'
+        value: "default-src 'self'; script-src 'self' 'unsafe-eval' 'sha256-ljnI/pDsLI0mXMm1NTvHOx1oC/6dmg1zZrT4Rf5XTZ8=' 'sha256-mUx30kWrHznqGUVrFormxvJzp40vPoKSyWoeMZV9mJU=' 'sha256-DBVgqoHKV4WA9Wlv50DO3LaQJhhDSyrEK8vUiMU+BkU=' 'sha256-hRpL60u/LWO0Hz3tBCaxSHRwXhVKXP4W57afNDSo9gg=' 'sha256-q0PvztS1YEhB6VkizxWzbKj4H1DTdwvcDyuIMOSzjLU=' 'sha256-v5FUoO9d4ODAmirLOPujn5lSRR1BVByyD7se1h+l0EA=' 'sha256-hB4WUo7GLySAUU5BwU+kcWGggUUIbt1URzwu26ftkUU=' 'sha256-p6yaV2WJj3VpDiIIJVgoQLRcZgHcK78i0arEmhK8+8k=' https://www.googletagmanager.com https://connect.facebook.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: https://www.googletagmanager.com https://www.facebook.com https://*.vimeocdn.com; connect-src 'self' https://www.googletagmanager.com https://www.google-analytics.com https://www.facebook.com https://hooks.example-test-receiver.com; frame-src 'self' https://player.vimeo.com https://www.googletagmanager.com; object-src 'none'; base-uri 'self'; frame-ancestors 'self';"
+      # END GENERATED CSP: van-nuys
+  - pattern: '/van-nuys.html'
+    headers:
+      - key: 'Cross-Origin-Opener-Policy'
+        value: 'same-origin-allow-popups'
+      # BEGIN GENERATED CSP: van-nuys
+      - key: 'Content-Security-Policy-Report-Only'
+        value: "default-src 'self'; script-src 'self' 'unsafe-eval' 'sha256-ljnI/pDsLI0mXMm1NTvHOx1oC/6dmg1zZrT4Rf5XTZ8=' 'sha256-mUx30kWrHznqGUVrFormxvJzp40vPoKSyWoeMZV9mJU=' 'sha256-DBVgqoHKV4WA9Wlv50DO3LaQJhhDSyrEK8vUiMU+BkU=' 'sha256-hRpL60u/LWO0Hz3tBCaxSHRwXhVKXP4W57afNDSo9gg=' 'sha256-q0PvztS1YEhB6VkizxWzbKj4H1DTdwvcDyuIMOSzjLU=' 'sha256-v5FUoO9d4ODAmirLOPujn5lSRR1BVByyD7se1h+l0EA=' 'sha256-hB4WUo7GLySAUU5BwU+kcWGggUUIbt1URzwu26ftkUU=' 'sha256-p6yaV2WJj3VpDiIIJVgoQLRcZgHcK78i0arEmhK8+8k=' https://www.googletagmanager.com https://connect.facebook.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: https://www.googletagmanager.com https://www.facebook.com https://*.vimeocdn.com; connect-src 'self' https://www.googletagmanager.com https://www.google-analytics.com https://www.facebook.com https://hooks.example-test-receiver.com; frame-src 'self' https://player.vimeo.com https://www.googletagmanager.com; object-src 'none'; base-uri 'self'; frame-ancestors 'self';"
+      # END GENERATED CSP: van-nuys
