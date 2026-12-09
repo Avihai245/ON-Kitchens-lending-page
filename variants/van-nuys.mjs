@@ -15,6 +15,8 @@
  * LOCATION_COPY rewrites (scripts/build.mjs), or that later sweep would turn Van Nuys
  * back into Central Los Angeles.
  */
+import { readFileSync, readdirSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { transform as shortenedTransform } from './shortened.mjs';
 
 /** The facts the business still has to confirm. Every field that is null is left off the
@@ -454,5 +456,115 @@ ${facts.map((f) => `        <li>${f}</li>`).join('\n        <li aria-hidden="tru
     'sticky bar'
   );
 
+  out = optimizeDelivery(out, replaceExactly);
+
+  return out;
+}
+
+// ---- PageSpeed (mobile): image weight and the render-blocking stylesheet -----------
+// /van-nuys only. Every image below is a NEW file next to the original (the originals,
+// and every other page that uses them, are untouched), produced from the original at
+// the same crop: smaller widths for srcset, and harder WebP compression. Displayed
+// sizes, crops and layout do not change; fingerprintAssets() versions the new files.
+
+/** The hero (LCP image). Above 760px, and in landscape, the same 1600x900 frame
+ *  re-encoded. On a portrait phone the hero is far taller than it is wide, so
+ *  object-fit: cover only ever shows a centred slice of the photograph: kitchen-hero-m
+ *  is that slice (1125x900, the centre of the original at full resolution), so the
+ *  pixels on screen are the same ones at a fraction of the bytes. Its 1.25 aspect
+ *  covers every portrait box this page puts the hero in, stand-in included (82vh tall
+ *  at most 1/0.82 = 1.22 wide). */
+const HERO_MOBILE_MEDIA = '(max-width: 760px) and (orientation: portrait)';
+const HERO_DESKTOP = 'assets/kitchen-hero-1600.webp';
+const HERO_MOBILE = 'assets/kitchen-hero-m.webp';
+
+const srcset = (base, widths) => widths.map((w) => `assets/${base}-${w}.webp ${w}w`).join(', ');
+
+function optimizeDelivery(html, replaceExactly) {
+  let out = html;
+  const rep = (find, replacement, label, count = 1) => {
+    out = replaceExactly(out, find, replacement, count, `van-nuys: ${label}`);
+  };
+  // Hero: two preloads, each scoped to the media its <picture> source uses, so the
+  // browser fetches exactly one file, early, at high priority.
+  rep(
+    '<link rel="preload" as="image" href="assets/kitchen-hero.webp" fetchpriority="high">',
+    `<link rel="preload" as="image" href="${HERO_MOBILE}" media="${HERO_MOBILE_MEDIA}" fetchpriority="high">\n` +
+      `<link rel="preload" as="image" href="${HERO_DESKTOP}" media="not all and ${HERO_MOBILE_MEDIA}" fetchpriority="high">`,
+    'hero preload'
+  );
+  const heroSource = `<source media="${HERO_MOBILE_MEDIA}" srcset="${HERO_MOBILE}" />`;
+  // The static stand-in (plain markup) and the React hero (template markup).
+  out = out.replace(
+    /<img src="assets\/kitchen-hero\.webp"( alt="[^"]*" fetch[Pp]riority="high" style="[^"]*")( ?\/?>)/g,
+    (m, attrs, end) => `<picture>${heroSource}<img src="${HERO_DESKTOP}"${attrs}${end}</picture>`
+  );
+  if ((out.match(/kitchen-hero\.webp/g) || []).length) {
+    throw new Error('[van-nuys] a reference to the original kitchen-hero.webp is left.');
+  }
+  if ((out.match(/<picture><source media="\(max-width: 760px\) and \(orientation: portrait\)"/g) || []).length !== 2) {
+    throw new Error('[van-nuys] expected the stand-in and the React hero to both get the hero <picture>.');
+  }
+
+  // Gallery in "What is in the Van Nuys kitchen" (33-37% of the width on desktop, full
+  // width on a phone).
+  const GALLERY_SIZES = '(max-width: 600px) calc(100vw - 40px), (max-width: 1100px) 50vw, 400px';
+  for (const [file, widths] of [['walk-in', [480, 740, 960]], ['prep-rail', [480, 740, 1006]], ['delivery-line', [480, 740, 1100]]]) {
+    rep(
+      `<img src="assets/${file}.webp" alt=`,
+      `<img src="assets/${file}-${widths[widths.length - 1]}.webp" srcset="${srcset(file, widths)}" sizes="${GALLERY_SIZES}" alt=`,
+      `${file} srcset`
+    );
+  }
+
+  // Video poster: 333px wide on a phone, 545px on desktop.
+  rep(
+    '<img src="assets/prep-rail-opt.webp" alt="" loading="lazy"',
+    '<img src="assets/prep-rail-opt.webp" srcset="assets/prep-rail-opt-480.webp 480w, assets/prep-rail-opt-740.webp 740w, assets/prep-rail-opt.webp 1006w" sizes="(max-width: 760px) 100vw, 560px" alt="" loading="lazy"',
+    'video poster srcset'
+  );
+
+  // Partner logos: shown 72-96px tall, so a 192px square is 2x the largest size. Real
+  // width/height (they are square) stop the layout-shift flag; the inline CSS
+  // (height: clamp(72px, 8vw, 96px); width: auto) still decides the displayed size.
+  for (const n of ['rice-and-noodle', 'polar-bear-kitchen', 'max-and-lucys', 'bondi', 'ebikas-kitchen', 'pianta', 'superyum', 'canteen-34']) {
+    rep(
+      `<img src="assets/partners/${n}.webp" alt=`,
+      `<img src="assets/partners/${n}-192.webp" width="192" height="192" alt=`,
+      `partner ${n}`,
+      2
+    );
+  }
+
+  // Review screenshots: about 294px wide on a phone (a fixed-width marquee card, not a
+  // share of the viewport), 373px on desktop. Text, so q85.
+  for (const n of ['sarah-kim', 'maria-gomez', 'daniel-lee', 'james-patel', 'sophia-martinez', 'jason-martinez']) {
+    rep(
+      `<img src="assets/reviews/${n}.webp" alt=`,
+      `<img src="assets/reviews/${n}.webp" srcset="assets/reviews/${n}-400.webp 400w, assets/reviews/${n}-560.webp 560w, assets/reviews/${n}.webp 760w" sizes="(max-width: 760px) 300px, 380px" alt=`,
+      `review ${n}`,
+      2
+    );
+  }
+
+  // The design-system stylesheet, inlined. The <link> in <head> was a render-blocking
+  // request (11 KB, 3.4 KB gzipped). The build has already written its processed copy
+  // to dist/_ds/ (rewriteDesignSystemCss runs before any page), and that copy goes in
+  // at the same spot, so the cascade before React mounts is unchanged. The second
+  // <link>, inside <x-dc><helmet>, stays: the runtime appends it to the end of <head>
+  // when it mounts, after the page's own v2 rules, and it is what decides
+  // --font-heading / --font-body from then on. Removing it changed those computed
+  // values (measured); kept, they are identical. It is not render-blocking: it only
+  // exists once React has mounted.
+  const dsDir = fileURLToPath(new URL('../dist/_ds/', import.meta.url));
+  const dsName = readdirSync(dsDir).find((d) => !d.startsWith('.'));
+  const href = `_ds/${dsName}/styles.css`;
+  const css = readFileSync(`${dsDir}${dsName}/styles.css`, 'utf8');
+  if (css.includes('</style') || /url\(|@import/.test(css)) {
+    throw new Error('[van-nuys] styles.css can no longer be inlined as-is (it has </style, url() or @import).');
+  }
+  const link = `<link rel="stylesheet" href="${href}">`;
+  if ((out.split(link).length - 1) !== 2) throw new Error(`[van-nuys] expected 2 ${href} links.`);
+  out = out.replace(link, `<style data-ds-inline>${css}</style>`);
   return out;
 }
