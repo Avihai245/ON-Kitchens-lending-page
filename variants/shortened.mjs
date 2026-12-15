@@ -1294,12 +1294,12 @@ const LP2_MODAL_JS = String.raw`
 
 /** v2's replacement for the block above — a separate, self-contained script rather
  *  than a patched copy of it, because so much differs (open/close now track timing
- *  and reason, the click handler drops the whole backdrop-close mechanism, the
+ *  and reason, the click handler's backdrop close is a plain one with a reason, the
  *  submit handler gains a third form and loses the honeypot) that interleaving the
  *  two as one conditional template risked a stray character quietly breaking the
  *  "byte for byte on every other page" guarantee LP2_MODAL_JS above exists to keep.
  *
- *  Covers: the popup fix (no backdrop-close, no autofocus on touch, a
+ *  Covers: the popup fix (backdrop closes like the X, no autofocus on touch, a
  *  guaranteed-open fallback that scrolls to a working form instead), a third form
  *  (hero-) in the shared submit handler, the honeypot dropped, and the funnel
  *  events that live alongside the popup's own open/close state
@@ -1373,18 +1373,28 @@ const LP2_MODAL_JS_V2 = String.raw`
 
   function isBackdrop(el) { return !!(el && el.classList && el.classList.contains('lp2-modal-back')); }
 
-  // Closing: the X button and Escape only. A tap on the backdrop, or anywhere else
-  // in or out of the panel, does nothing — 12 of 14 recorded visitors who opened
-  // this popup left it within 0-4 seconds without typing, on both mobile and
-  // desktop, and in one recording a tap near the Phone field closed the popup a
-  // second after it opened. The backdrop used to close on a press that started and
-  // ended there; even that read a phone's own on-screen keyboard moving the sheet
-  // as a deliberate tap often enough that it is gone too now.
+  // Closing: the X button, Escape, and a click on the dark backdrop — all three go
+  // through closeModal(), so each removes data-lp2-modal, restores scroll, fires
+  // modal_close and returns focus to the CTA that opened it. The backdrop closes only
+  // when the press both started and ended on it: a click whose target is the backdrop
+  // but whose press began inside the panel (selecting text in a field and releasing
+  // past the panel's edge, or the sheet moving under a finger as a phone's keyboard
+  // opens) is not a click on the backdrop. Clicks inside .lp2-modal-panel never close.
+  var pressedBackdrop = false;
+  function notePress(ev) { pressedBackdrop = isBackdrop(ev.target); }
+  document.addEventListener('pointerdown', notePress, true);
+  document.addEventListener('touchstart', notePress, { capture: true, passive: true });
   document.addEventListener('click', function (ev) {
     var t = ev.target;
     if (!t || !t.closest) return;
+    if (isBackdrop(t)) {
+      var fromBackdrop = pressedBackdrop;
+      pressedBackdrop = false;
+      if (fromBackdrop) { ev.preventDefault(); closeModal('backdrop'); }
+      return;
+    }
     var x = t.closest('[data-lp2-close]');
-    if (x && !isBackdrop(x)) { ev.preventDefault(); closeModal('x'); return; }
+    if (x) { ev.preventDefault(); closeModal('x'); return; }
     var cta = t.closest('a[href="#tour"]');
     if (cta) {
       ev.preventDefault();
