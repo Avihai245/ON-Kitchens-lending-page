@@ -3418,5 +3418,64 @@ ${card('USC / Central Los Angeles', '1870 W Washington Blvd', 'Los Angeles, CA 9
     );
   }
 
+  // ---- 26. v2: AI-voice call consent notice ------------------------------------
+  // A small notice that slides in on arrival, the way a cookie banner does, with the
+  // client's own consent wording verbatim and an I Agree button. It is a layer over
+  // the page and nothing more: no form, field, webhook payload or tracking event is
+  // touched, and it never blocks scrolling or clicks. It sits above the floating
+  // accessibility and chat launchers (bottom 96px + 54px) and, on a phone, also above
+  // the call button (.lp2-call-fab, bottom 166px + 54px), so the sticky Check
+  // Availability bar and every launcher stay visible and tappable; the lead
+  // popup (z-index 200) and an open chat panel (95) both sit over it (90).
+  // I Agree hides it for good in this browser (localStorage); the X hides it for
+  // this visit only (sessionStorage). Storage that throws (private mode, blocked
+  // site data) just means it shows again next time.
+  if (v2) {
+    const consent =
+      '<style>\n' +
+      '.lp2-consent{position:fixed;left:16px;right:16px;bottom:162px;z-index:90;max-width:420px;box-sizing:border-box;' +
+      'display:none;padding:16px 44px 16px 18px;background:#141414;color:#FAF8F5;' +
+      'border:1px solid color-mix(in srgb,#FAF8F5 22%,transparent);box-shadow:var(--shadow-lg);' +
+      'font-size:13px;line-height:19px;opacity:0;transform:translateY(12px);transition:opacity .3s ease-out,transform .3s ease-out}\n' +
+      'html[data-lp2-consent] .lp2-consent{display:block}\n' +
+      'html[data-lp2-consent="in"] .lp2-consent{opacity:1;transform:none}\n' +
+      '.lp2-consent p{margin:0 0 12px}\n' +
+      '.lp2-consent .btn{min-height:44px;padding:0 22px;font-size:14px;letter-spacing:.06em;text-transform:uppercase}\n' +
+      '.lp2-consent-x{position:absolute;top:4px;right:4px;width:40px;height:40px;padding:0;display:flex;align-items:center;justify-content:center;' +
+      'background:none;border:0;color:#FAF8F5;cursor:pointer;font-size:22px;line-height:1}\n' +
+      '.lp2-consent-x:hover{color:var(--color-accent-400)}\n' +
+      '@media (max-width: 760px){.lp2-consent{bottom:calc(232px + env(safe-area-inset-bottom, 0px))}}\n' +
+      '@media (prefers-reduced-motion: reduce){.lp2-consent{transition:none;transform:none}}\n' +
+      '</style>\n' +
+      '<div class="lp2-consent" data-band="dark" role="region" aria-label="Call consent">\n' +
+      '  <button type="button" class="lp2-consent-x" data-lp2-consent-x aria-label="Close">&times;</button>\n' +
+      '  <p>I agree to receive marketing calls from Kitchen Place LLC using an AI-generated voice at the number provided. Consent is not required to purchase any services.</p>\n' +
+      '  <button type="button" class="btn btn-primary blueprint" data-lp2-consent-ok>I Agree</button>\n' +
+      '</div>\n' +
+      '<script>\n' +
+      '(function () {\n' +
+      "  var KEY = 'lp2_ai_call_consent', root = document.documentElement;\n" +
+      '  function get(s) { try { return s.getItem(KEY); } catch (e) { return null; } }\n' +
+      '  function set(s, v) { try { s.setItem(KEY, v); } catch (e) {} }\n' +
+      "  var ls = null, ss = null; try { ls = window.localStorage; ss = window.sessionStorage; } catch (e) {}\n" +
+      "  if ((ls && get(ls) === 'agreed') || (ss && get(ss) === 'closed')) return;\n" +
+      "  function hide() { root.removeAttribute('data-lp2-consent'); }\n" +
+      '  function show() {\n' +
+      "    root.setAttribute('data-lp2-consent', '');\n" +
+      "    requestAnimationFrame(function () { requestAnimationFrame(function () { root.setAttribute('data-lp2-consent', 'in'); }); });\n" +
+      '  }\n' +
+      "  document.addEventListener('click', function (ev) {\n" +
+      '    var t = ev.target;\n' +
+      '    if (!t || !t.closest) return;\n' +
+      "    if (t.closest('[data-lp2-consent-ok]')) { if (ls) set(ls, 'agreed'); hide(); }\n" +
+      "    else if (t.closest('[data-lp2-consent-x]')) { if (ss) set(ss, 'closed'); hide(); }\n" +
+      '  });\n' +
+      "  if (document.readyState === 'complete') setTimeout(show, 600);\n" +
+      "  else window.addEventListener('load', function () { setTimeout(show, 600); });\n" +
+      '})();\n' +
+      '</script>\n';
+    out = replaceExactly(out, '</body>', consent + '</body>', 1, 'v2: AI-voice call consent notice');
+  }
+
   return out;
 }
