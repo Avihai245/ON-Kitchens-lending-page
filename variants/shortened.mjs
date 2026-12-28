@@ -3425,7 +3425,9 @@ ${card('USC / Central Los Angeles', '1870 W Washington Blvd', 'Los Angeles, CA 9
   // touched, and it never blocks scrolling or clicks. It sits above the floating
   // accessibility and chat launchers (bottom 96px + 54px) and, on a phone, also above
   // the call button (.lp2-call-fab, bottom 166px + 54px), so the sticky Check
-  // Availability bar and every launcher stay visible and tappable; the lead
+  // Availability bar and every launcher stay visible and tappable. A phone held
+  // sideways is too short for that stack, so there it sits just above the sticky bar,
+  // between the left and right launchers instead; the lead
   // popup (z-index 200) and an open chat panel (95) both sit over it (90).
   // I Agree hides it for good in this browser (localStorage); the X hides it for
   // this visit only (sessionStorage). Storage that throws (private mode, blocked
@@ -3445,6 +3447,7 @@ ${card('USC / Central Los Angeles', '1870 W Washington Blvd', 'Los Angeles, CA 9
       'background:none;border:0;color:#FAF8F5;cursor:pointer;font-size:22px;line-height:1}\n' +
       '.lp2-consent-x:hover{color:var(--color-accent-400)}\n' +
       '@media (max-width: 760px){.lp2-consent{bottom:calc(232px + env(safe-area-inset-bottom, 0px))}}\n' +
+      '@media (max-height: 500px){.lp2-consent{left:82px;right:82px;bottom:calc(88px + env(safe-area-inset-bottom, 0px))}}\n' +
       '@media (prefers-reduced-motion: reduce){.lp2-consent{transition:none;transform:none}}\n' +
       '</style>\n' +
       '<div class="lp2-consent" data-band="dark" role="region" aria-label="Call consent">\n' +
