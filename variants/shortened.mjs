@@ -3422,13 +3422,12 @@ ${card('USC / Central Los Angeles', '1870 W Washington Blvd', 'Los Angeles, CA 9
   // A small notice that slides in on arrival, the way a cookie banner does, with the
   // client's own consent wording verbatim and an I Agree button. It is a layer over
   // the page and nothing more: no form, field, webhook payload or tracking event is
-  // touched, and it never blocks scrolling or clicks. It sits above the floating
-  // accessibility and chat launchers (bottom 96px + 54px) and, on a phone, also above
-  // the call button (.lp2-call-fab, bottom 166px + 54px), so the sticky Check
-  // Availability bar and every launcher stay visible and tappable. A phone held
-  // sideways is too short for that stack, so there it sits just above the sticky bar,
-  // between the left and right launchers instead; the lead
-  // popup (z-index 200) and an open chat panel (95) both sit over it (90).
+  // touched, and it never blocks scrolling or clicks. On a desktop or tablet it is a
+  // small card above the floating accessibility launcher (bottom 96px + 54px), under
+  // the launchers (90 vs 95). On a phone, upright or sideways, it is a full-width bar
+  // pinned to the very bottom of the screen like a cookie bar, over the sticky Check
+  // Availability bar and the lower launchers (z-index 96) until it is answered; the
+  // call button above it stays visible. The lead popup (z-index 200) sits over it.
   // I Agree hides it for good in this browser (localStorage); the X hides it for
   // this visit only (sessionStorage). Storage that throws (private mode, blocked
   // site data) just means it shows again next time.
@@ -3446,8 +3445,8 @@ ${card('USC / Central Los Angeles', '1870 W Washington Blvd', 'Los Angeles, CA 9
       '.lp2-consent-x{position:absolute;top:4px;right:4px;width:40px;height:40px;padding:0;display:flex;align-items:center;justify-content:center;' +
       'background:none;border:0;color:#FAF8F5;cursor:pointer;font-size:22px;line-height:1}\n' +
       '.lp2-consent-x:hover{color:var(--color-accent-400)}\n' +
-      '@media (max-width: 760px){.lp2-consent{bottom:calc(232px + env(safe-area-inset-bottom, 0px))}}\n' +
-      '@media (max-height: 500px){.lp2-consent{left:82px;right:82px;bottom:calc(88px + env(safe-area-inset-bottom, 0px))}}\n' +
+      '@media (max-width: 760px), (max-height: 500px){.lp2-consent{left:0;right:0;bottom:0;max-width:none;z-index:96;' +
+      'border-width:1px 0 0;padding:16px 52px calc(16px + env(safe-area-inset-bottom, 0px)) 16px}}\n' +
       '@media (prefers-reduced-motion: reduce){.lp2-consent{transition:none;transform:none}}\n' +
       '</style>\n' +
       '<div class="lp2-consent" data-band="dark" role="region" aria-label="Call consent">\n' +
