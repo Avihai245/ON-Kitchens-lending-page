@@ -1811,7 +1811,7 @@ function assertQuotesPreserved(sourceCss, minifiedCss, label) {
   }
 }
 
-export function transform(html, { replaceExactly, v2 = false, hero = null }) {
+export function transform(html, { replaceExactly, v2 = false, hero = null, tour = false }) {
   let out = html;
 
   const lp2CssMin = minifyCss(LP2_CSS);
@@ -3479,5 +3479,152 @@ ${card('USC / Central Los Angeles', '1870 W Washington Blvd', 'Los Angeles, CA 9
     out = replaceExactly(out, '</body>', consent + '</body>', 1, 'v2: AI-voice call consent notice');
   }
 
+  // ---- 27. Request a Tour (/ only) ----------------------------------------------
+  // The approved brief "Request a Tour page test" (Dec 2026), for / alone: PAGES sets
+  // tour on that one entry, so the other pages, /home-backup included, are untouched.
+  // Last on purpose: every string it rewrites exists in its final form by here.
+  if (v2 && tour) out = requestATour(out, replaceExactly);
+
+  return out;
+}
+
+/** Step 27. What changes, every occurrence counted so a re-export that adds or drops one
+ *  fails the build instead of shipping a page that half says each:
+ *
+ *   - every "Check Availability" button, link, eyebrow and label says Request a Tour, and
+ *     the hero form's title is "Request a kitchen tour" (uppercased by its CSS);
+ *   - all four lead forms (hero, mid-page, popup, bottom) ask for name and phone, both
+ *     still required and validated as before, plus an optional free-text "Preferred
+ *     location". Email and business name are gone, and so is the email check;
+ *   - under each submit button: our team will call to confirm, the tour is not booked
+ *     until then;
+ *   - the lead carries preferred_location (when filled) and no email or business. The
+ *     webhook, form tags, page slug, campaign keys (gclid among them), dataLayer event
+ *     names and the /thank-you redirect are all untouched. */
+function requestATour(html, replaceExactly) {
+  let out = html;
+  const r = (find, replacement, count, label) => {
+    out = replaceExactly(out, find, replacement, count, 'Request a Tour: ' + label);
+  };
+  const NOTE = 'Our team will call you to confirm the day and time. Your tour is not booked until we speak.';
+
+  // Copy. The hero title first: it contains the shorter "Check availability" too.
+  r('<h2>Check availability for your kitchen</h2>', '<h2>Request a kitchen tour</h2>', 1, 'hero form title');
+  // 11 in markup (header, hero, mid, popup, 3 in the content, CTA band, 2 location
+  // cards, sticky bar) and 3 in script (the bottom form's two submit labels and the
+  // popup's reset fallback).
+  r('Check Availability', 'Request a Tour', 14, 'button copy');
+  // Mid and popup eyebrows, the CTA band's aria-label, the section eyebrow, the bottom
+  // form's heading and the footer link.
+  r('Check availability', 'Request a tour', 6, 'eyebrows, headings, footer link');
+
+  // The three forms built by leadFields(): email + business out, location in.
+  for (const p of ['hero-', 'lp2-mid-', 'lp2-']) {
+    r(
+      leadField(p, 'email', 'Email', 'email', 'email') +
+        leadField(p, 'business', 'Business name', 'text', 'organization', true),
+      '        <div>\n' +
+        `          <label for="${p}preferred_location">Preferred location <i>(not required)</i></label>\n` +
+        `          <input class="input" id="${p}preferred_location" name="preferred_location" type="text" autoComplete="off" />\n` +
+        '        </div>\n',
+      1,
+      `${p} fields`
+    );
+  }
+  r(
+    '<button type="submit" class="btn btn-primary blueprint">Request a Tour</button>\n',
+    '<button type="submit" class="btn btn-primary blueprint">Request a Tour</button>\n' +
+      `          <p class="lp2-tour-note">${NOTE}</p>\n`,
+    3,
+    'note under hero, mid and popup buttons'
+  );
+
+  // The bottom form is the export's own React template. Its email and business fields
+  // go as one block, replaced by the location field in the same style, full width.
+  const endFields = out.match(
+    /            <div class="field">\n              <label for="f-email"[\s\S]*?<input class="input" id="f-business"[^\n]*\n            <\/div>\n/g
+  );
+  if (!endFields || endFields.length !== 1) {
+    throw new Error(`[build] Request a Tour: expected the bottom form's email + business fields once, found ${endFields ? endFields.length : 0}.`);
+  }
+  const LABEL = 'color: color-mix(in srgb, #FAF8F5 72%, transparent); font-size: 13px; letter-spacing: 0.06em; text-transform: uppercase;';
+  const INPUT = 'min-height: 52px; background: color-mix(in srgb, #FAF8F5 8%, transparent); color: #FAF8F5; border-color: color-mix(in srgb, #FAF8F5 28%, transparent);';
+  r(
+    endFields[0],
+    '            <div class="field" style="grid-column: 1 / -1;">\n' +
+      `              <label for="f-location" style="${LABEL}">Preferred location <span style="text-transform: none; letter-spacing: 0; color: color-mix(in srgb, #FAF8F5 55%, transparent);">(not required)</span></label>\n` +
+      `              <input class="input" id="f-location" name="preferredLocation" data-form="end" type="text" autoComplete="off" value="{{ f.preferredLocation }}" onChange="{{ onInput }}" style="${INPUT}" />\n` +
+      '            </div>\n',
+    1,
+    'bottom form fields'
+  );
+  r(
+    '                {{ submitLabel }}\n              </button>\n',
+    '                {{ submitLabel }}\n              </button>\n' +
+      `              <p style="margin: 12px 0 0; font-size: 14px; line-height: 21px; color: color-mix(in srgb, #FAF8F5 72%, transparent);">${NOTE}</p>\n`,
+    1,
+    'note under the bottom button'
+  );
+  r(
+    "const FIELDS = ['fullName', 'phone', 'email', 'business'];",
+    "const FIELDS = ['fullName', 'phone', 'preferredLocation'];",
+    1,
+    'bottom form state'
+  );
+
+  // Validation: the email rule goes from the React form and the lp2 script alike.
+  r(
+    String.raw`    if (!f.email.trim()) e.email = 'Please enter your email address.';
+    else if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(f.email.trim())) e.email = 'That email address does not look right. Example: name@company.com';
+`,
+    '',
+    2,
+    'email validation'
+  );
+  r(
+    "var IDS = { fullName: p + 'name', phone: p + 'phone', email: p + 'email' };",
+    "var IDS = { fullName: p + 'name', phone: p + 'phone' };",
+    1,
+    'lp2 field ids'
+  );
+  r(
+    "      email: val(IDS.email), business: val(p + 'business')\n",
+    "      location: val(p + 'preferred_location')\n",
+    1,
+    'lp2 field values'
+  );
+  r(
+    "var ids = ['lp2-name', 'lp2-phone', 'lp2-email', 'lp2-business'];",
+    "var ids = ['lp2-name', 'lp2-phone', 'lp2-preferred_location'];",
+    1,
+    'popup had_input fields'
+  );
+
+  // The lead: preferred_location in, email and business out, everything else as it was.
+  r(
+    "      name: f.fullName.trim(), phone: f.phone.trim(), email: f.email.trim(),\n      business: (f.business || '').trim(), form: spec.tag\n",
+    "      name: f.fullName.trim(), phone: f.phone.trim(),\n      preferred_location: (f.location || '').trim(), form: spec.tag\n",
+    1,
+    'lp2 lead'
+  );
+  r(
+    "        email: cur.f.email.trim(),\n        business: (cur.f.business || '').trim(),\n",
+    "        preferred_location: (cur.f.preferredLocation || '').trim(),\n",
+    1,
+    'bottom form lead'
+  );
+  r(
+    "    put('business', lead.business);\n",
+    "    put('business', lead.business);\n    put('preferred_location', lead.preferred_location);\n",
+    1,
+    'webhook field'
+  );
+
+  r(
+    '</head>',
+    '<style>.lp2-tour-note{margin:10px 0 0;font-size:13px;line-height:19px;color:color-mix(in srgb,var(--color-text) 78%,transparent)}</style>\n</head>',
+    1,
+    'note style'
+  );
   return out;
 }
