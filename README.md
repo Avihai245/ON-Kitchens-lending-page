@@ -1038,10 +1038,11 @@ Which a receiver parses into named fields:
 | --- | --- |
 | `name` `phone` `email` | always present. **`phone` is the raw human string**, `(310) 555-1234`, not digits. Normalise downstream. |
 | `business` | optional on every path, never validated. Omitted when blank. |
+| `preferred_location` | **`/` only** (the Request a Tour forms, which ask for name, phone and this, and no email or business name). Free text, optional, omitted when blank. |
 | `form` | `mid-page`, `end-of-page`, `modal` or `chat`. Stable identifiers: filter and branch on these. |
 | `form_name` | the same thing for a person reading the lead: `Form 1 (top)`, `Form 2 (bottom)`, `Button (popup)`, `Chat`. |
 | `spam_suspected` | `honeypot` or `no-interaction`, **present only when something looked off**. The lead is delivered either way — filter on this key's existence in the Zap. |
-| `page` | which landing page took the lead: `main`, `ghost-kitchen`, `catering-health-permit`, `fda-food-facility-registration` or `lp`. Comes from the page's own `slug` in `PAGES`, not from the URL — see below. |
+| `page` | which landing page took the lead: `main`, `home-backup`, `ghost-kitchen`, `catering-health-permit`, `fda-food-facility-registration` or `lp`. Comes from the page's own `slug` in `PAGES`, not from the URL — see below. |
 | `note` | **chat only**, neither HTML form has a message field. |
 | `submittedAt` `pageUrl` `referrer` | `referrer` omitted on a direct visit. |
 | `utm_source` … `gclid` `fbclid` | captured at landing, see below. **Absent ones are omitted**, not sent as the string `"null"`. |

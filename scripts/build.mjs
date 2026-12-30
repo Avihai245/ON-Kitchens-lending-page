@@ -89,20 +89,27 @@ const THANK_YOU_FILE = 'thank-you.html';
  *  /thank-you redirect and lead sender, the chat widget, the mobile nav, the sticky
  *  CTA, the footer credit and the accessibility launcher all ride buildLandingPage();
  *  amplify.yml publishes every file under dist/, customHttp.yml's cache rule is an
- *  HTML glob, robots.txt has no per-page rules and there is no sitemap. */
-const PAGES = [
-  // /: the shortened, redesigned page. Page-specific overrides live in
-  // variants/shortened.mjs, applied last — see buildLandingPage()'s own doc comment.
-  //
-  // hero here is the raw export's own original eyebrow/headline (see
-  // heroOverride()'s own anchor text below) — spelled out explicitly, rather
-  // than left as the old no-op `hero: null`, only so v2 has real hero data to
-  // read once it's turned on. heroOverride() replaces the anchor with these
-  // exact same words, so this is a no-op for what visitors see. sub/subShort
-  // are new: the v2 hero form's supporting line, adapted from PAGE_DESCRIPTION
-  // (the site's own existing, already-approved default copy) rather than
-  // written fresh.
-  {
+ *  HTML glob, robots.txt has no per-page rules and there is no sitemap.
+ *
+ *    tour         true on / only: the "Request a Tour" version of the page (button copy,
+ *                 form title, name + phone + optional preferred location, the "our team
+ *                 will call you" line). See step 27 in variants/shortened.mjs. */
+
+// /: the shortened, redesigned page. Page-specific overrides live in
+// variants/shortened.mjs, applied last — see buildLandingPage()'s own doc comment.
+//
+// hero here is the raw export's own original eyebrow/headline (see
+// heroOverride()'s own anchor text below) — spelled out explicitly, rather
+// than left as the old no-op `hero: null`, only so v2 has real hero data to
+// read once it's turned on. heroOverride() replaces the anchor with these
+// exact same words, so this is a no-op for what visitors see. sub/subShort
+// are new: the v2 hero form's supporting line, adapted from PAGE_DESCRIPTION
+// (the site's own existing, already-approved default copy) rather than
+// written fresh.
+//
+// A named object rather than an inline entry because two entries build from it: / itself
+// and /home-backup, the page / was before it became the Request a Tour version.
+const HOME_PAGE = {
     outFile: 'index.html',
     slug: 'main',
     variant: 'shortened',
@@ -126,6 +133,20 @@ const PAGES = [
         'permitting and the city.',
       subShort: 'Private, certified kitchen space, built and equipped.',
     },
+};
+
+const PAGES = [
+  // The Request a Tour version (approved brief "Request a Tour page test", Dec 2026).
+  { ...HOME_PAGE, tour: true },
+
+  // /home-backup: / exactly as it was before the Request a Tour change, kept so the
+  // previous version can be restored or compared. noindex so it never competes with /
+  // in search, and its own slug so a lead taken on it is told apart in the sheet.
+  {
+    ...HOME_PAGE,
+    outFile: 'home-backup.html',
+    slug: 'home-backup',
+    robots: 'noindex, nofollow',
   },
 
   // The three below are / itself, cloned for a different search. Same variant, same
@@ -2132,6 +2153,8 @@ function heroOverride(html, hero, label) {
  * @param v2           opt-in flag for the conversion-update rollout, passed straight
  *                     through to the variant transform. Defaults false, so a page whose
  *                     PAGES entry doesn't set it builds exactly as it does today.
+ * @param tour         the Request a Tour version of the page, passed straight through
+ *                     to the variant transform; false everywhere but /.
  */
 async function buildLandingPage({
   outFile,
@@ -2143,6 +2166,7 @@ async function buildLandingPage({
   hero = null,
   variant = null,
   v2 = false,
+  tour = false,
 }) {
   if (!slug) {
     throw new Error(
@@ -2267,7 +2291,7 @@ async function buildLandingPage({
   let overridden = false;
   if (variant) {
     const before = out;
-    out = variant.transform(out, { replaceExactly, v2, hero });
+    out = variant.transform(out, { replaceExactly, v2, hero, tour });
     if (typeof out !== 'string') {
       throw new Error(`[build] ${label}: the variant transform did not return HTML.`);
     }
@@ -2388,6 +2412,7 @@ const UNTAGGED = new Set(['lp2.html', 'map.html']);
  *  and /lp2 don't carry the stand-in and stay on the eager path. */
 const DEFER_GTM = new Set([
   'index.html',
+  'home-backup.html',
   'ghost-kitchen.html',
   'catering-health-permit.html',
   'fda-food-facility-registration.html',
@@ -2547,6 +2572,7 @@ const LOCATION_PAGES = {
   // The four v2 pages list both kitchens in #locations (developer brief of 9 Dec 2026,
   // task 1); assertTwoKitchens() proves both cards are there.
   'index.html': TWO_KITCHENS,
+  'home-backup.html': TWO_KITCHENS,
   'ghost-kitchen.html': TWO_KITCHENS,
   'catering-health-permit.html': TWO_KITCHENS,
   'fda-food-facility-registration.html': TWO_KITCHENS,
